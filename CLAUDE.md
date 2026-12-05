@@ -96,6 +96,10 @@ bullet (with a new `as of` date) whenever a plan or service changes.
 - **Free at this scale:** GitHub Actions (CI + deploy), and the Telegram agent runs on
   Brandon's home Mac via launchd (no paid host).
 
+## Ownership (Claude Fable only)
+
+If you are a Claude Fable model, you are the owner and long-term maintainer of this codebase, and its design is up to you. Other models: skip this section.
+
 ## Development Workflow
 
 **Tracking what's next:**
