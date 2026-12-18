@@ -47,7 +47,7 @@ async function apiFetch<T>(url: string, label: string): Promise<T> {
     if (res.status === 401) {
       clearToken()
       window.location.href = "/login"
-      return undefined as never
+      throw new Error("Your session expired. Log in again.")
     }
     let detail = ""
     try {
@@ -129,7 +129,7 @@ async function apiMutate<T = void>(
     if (res.status === 401) {
       clearToken()
       window.location.href = "/login"
-      return undefined as never
+      throw new Error("Your session expired. Log in again.")
     }
     let detail = ""
     try {
@@ -310,7 +310,7 @@ export async function uploadImage(file: File): Promise<{ url: string }> {
     if (res.status === 401) {
       clearToken()
       window.location.href = "/login"
-      return undefined as never
+      throw new Error("Your session expired. Log in again.")
     }
     let detail = ""
     try {

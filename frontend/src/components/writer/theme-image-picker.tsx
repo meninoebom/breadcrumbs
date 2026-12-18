@@ -1,124 +1,121 @@
-import { useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { Sparkles, Trash2 } from "lucide-react"
+import { Loader2, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Label } from "@/components/ui/label"
-import {
-  clearThemeImage,
-  commitThemeImage,
-  generateThemeImage,
-} from "@/lib/api"
+import { useThemeImages } from "@/hooks/use-theme-jobs"
+import { clearThemeImage, commitThemeImage } from "@/lib/api"
 import type { ThemePublic } from "@/lib/types"
 
-interface ThemeImagePickerProps {
-  theme: ThemePublic
-}
-
-export function ThemeImagePicker({ theme }: ThemeImagePickerProps) {
+export function ThemeImagePicker({ theme }: { theme: ThemePublic }) {
   const queryClient = useQueryClient()
-  const [candidates, setCandidates] = useState<string[]>([])
-  const [prompt, setPrompt] = useState<string | null>(null)
+  const images = useThemeImages(theme.id)
 
-  const generate = useMutation({
-    mutationFn: () => generateThemeImage(theme.id),
-    onSuccess: (res) => {
-      setCandidates(res.candidates)
-      setPrompt(res.prompt)
-    },
-  })
+  function showUpdated(updated: ThemePublic) {
+    queryClient.setQueryData(["themes", theme.id], updated)
+    queryClient.invalidateQueries({ queryKey: ["themes", "writer"] })
+  }
 
-  const commit = useMutation({
+  const choose = useMutation({
     mutationFn: (sourceUrl: string) => commitThemeImage(theme.id, sourceUrl),
     onSuccess: (updated) => {
-      queryClient.setQueryData(["themes", theme.id], updated)
-      queryClient.invalidateQueries({ queryKey: ["themes"] })
-      setCandidates([])
-      setPrompt(null)
+      showUpdated(updated)
+      images.clear()
     },
   })
 
-  const clearImage = useMutation({
+  const remove = useMutation({
     mutationFn: () => clearThemeImage(theme.id),
-    onSuccess: (updated) => {
-      queryClient.setQueryData(["themes", theme.id], updated)
-      queryClient.invalidateQueries({ queryKey: ["themes"] })
-    },
+    onSuccess: showUpdated,
   })
+
+  const error = images.error ?? choose.error ?? remove.error
 
   return (
-    <div className="space-y-3 rounded-lg border p-4">
+    <section aria-labelledby="image-heading" className="space-y-3">
       <div className="flex items-center justify-between">
-        <Label className="text-sm">Cover image</Label>
-        <div className="flex gap-2">
+        <h2 id="image-heading" className="text-sm font-semibold">
+          Cover image
+        </h2>
+        {theme.image_url && !images.data && (
           <Button
             size="sm"
-            variant="outline"
-            onClick={() => generate.mutate()}
-            disabled={generate.isPending || commit.isPending}
+            variant="ghost"
+            onClick={() => remove.mutate()}
+            disabled={remove.isPending}
           >
-            <Sparkles className="size-4" />
-            {generate.isPending
-              ? "Generating..."
-              : theme.image_url
-                ? "Regenerate"
-                : "Generate"}
+            {remove.isPending ? "Removing…" : "Remove"}
           </Button>
-          {theme.image_url && (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => clearImage.mutate()}
-              disabled={clearImage.isPending}
-            >
-              <Trash2 className="size-4" />
-              Remove
-            </Button>
-          )}
-        </div>
+        )}
       </div>
 
-      {theme.image_url && candidates.length === 0 && (
-        <img
-          src={theme.image_url}
-          alt=""
-          className="w-full max-w-sm rounded object-cover object-[50%_25%] aspect-[12/5]"
-        />
-      )}
-
-      {generate.error && (
-        <p className="text-sm text-destructive">{generate.error.message}</p>
-      )}
-      {commit.error && (
-        <p className="text-sm text-destructive">{commit.error.message}</p>
-      )}
-      {clearImage.error && (
-        <p className="text-sm text-destructive">{clearImage.error.message}</p>
-      )}
-
-      {candidates.length > 0 && (
-        <div className="space-y-2">
-          <p className="text-xs text-muted-foreground">
-            Click one to save. {prompt && <span className="italic">Prompt: {prompt}</span>}
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            {candidates.map((url) => (
+      {images.data ? (
+        <>
+          <div className="grid max-w-sm gap-2">
+            {images.data.candidates.map((url, i) => (
               <button
                 key={url}
                 type="button"
-                onClick={() => commit.mutate(url)}
-                disabled={commit.isPending}
-                className="group relative overflow-hidden rounded border hover:ring-2 hover:ring-primary transition"
+                aria-label={`Use image ${i + 1}`}
+                onClick={() => choose.mutate(url)}
+                disabled={choose.isPending}
+                className="relative overflow-hidden rounded outline-none hover:ring-2 hover:ring-primary focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60"
               >
-                <img
-                  src={url}
-                  alt=""
-                  className="w-full aspect-[12/5] object-cover group-hover:opacity-90"
-                />
+                <img src={url} alt="" className="aspect-[12/5] w-full object-cover" />
+                {choose.isPending && choose.variables === url && (
+                  <Loader2 className="absolute inset-0 m-auto size-6 animate-spin" />
+                )}
               </button>
             ))}
           </div>
-        </div>
+          <p className="text-xs text-muted-foreground">Click an image to use it.</p>
+          <details className="text-xs text-muted-foreground">
+            <summary className="cursor-pointer">Show prompt</summary>
+            <p className="pt-2">{images.data.prompt}</p>
+          </details>
+        </>
+      ) : (
+        theme.image_url && (
+          <img
+            src={theme.image_url}
+            alt=""
+            className="aspect-[12/5] w-full max-w-sm rounded object-cover object-[50%_25%]"
+          />
+        )
       )}
-    </div>
+
+      <div className="flex gap-2">
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={images.start}
+          disabled={images.isPending || choose.isPending}
+        >
+          {images.isPending ? <Loader2 className="animate-spin" /> : <Sparkles />}
+          {images.isPending
+            ? "Generating…"
+            : images.data || theme.image_url
+              ? "Generate new options"
+              : "Generate images"}
+        </Button>
+        {images.data && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={images.clear}
+            disabled={choose.isPending}
+          >
+            {theme.image_url ? "Keep current" : "Dismiss"}
+          </Button>
+        )}
+      </div>
+
+      {images.isPending && (
+        <p className="text-xs text-muted-foreground">
+          This can take up to a minute. You can move on to another draft and
+          come back.
+        </p>
+      )}
+
+      {error && <p className="text-sm text-destructive">{error.message}</p>}
+    </section>
   )
 }

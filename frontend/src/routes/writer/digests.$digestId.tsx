@@ -72,7 +72,7 @@ function DigestDetail() {
   if (!digest) return null
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <div className="max-w-[65ch] space-y-6">
       <BackLink />
 
       <div className="space-y-2">
@@ -134,17 +134,17 @@ function DigestDetail() {
 function BackLink() {
   return (
     <Link
-      to="/writer"
+      to="/writer/digests"
       className="text-sm text-muted-foreground hover:text-foreground no-underline"
     >
-      &larr; Back to dashboard
+      &larr; Digests
     </Link>
   )
 }
 
 function DetailSkeleton() {
   return (
-    <div className="max-w-3xl mx-auto space-y-6 animate-pulse">
+    <div className="max-w-[65ch] space-y-6 animate-pulse">
       <div className="h-4 bg-muted rounded w-32" />
       <div className="space-y-2">
         <div className="h-7 bg-muted rounded w-64" />
