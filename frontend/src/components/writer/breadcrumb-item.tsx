@@ -1,6 +1,6 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { Check, MoreHorizontal, X } from "lucide-react"
+import { Check, X } from "lucide-react"
 import Markdown from "react-markdown"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -9,13 +9,8 @@ import {
   WritePreviewToggle,
   type WritePreviewMode,
 } from "./markdown-field"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes"
+import { ActionsMenu } from "./actions-menu"
 import { ConfirmDelete } from "./confirm-delete"
 import { updateBreadcrumb, deleteBreadcrumb } from "@/lib/api"
 import { AddBreadcrumbForm } from "./add-breadcrumb-form"
@@ -37,6 +32,7 @@ export function BreadcrumbItem({ node, themeId, depth = 0 }: BreadcrumbItemProps
   const [editing, setEditing] = useState(false)
   const [editMode, setEditMode] = useState<WritePreviewMode>("write")
   const [replying, setReplying] = useState(false)
+  const menuRef = useRef<HTMLButtonElement>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [bodyMd, setBodyMd] = useState(node.body_md)
   useUnsavedChanges(editing && bodyMd.trim() !== node.body_md)
@@ -90,6 +86,7 @@ export function BreadcrumbItem({ node, themeId, depth = 0 }: BreadcrumbItemProps
         </div>
         <Textarea
           value={bodyMd}
+          readOnly={editMutation.isPending}
           onChange={(e) => setBodyMd(e.target.value)}
           onKeyDown={(e) => {
             // Cmd/Ctrl+Enter saves; plain Enter inserts a newline.
@@ -140,31 +137,20 @@ export function BreadcrumbItem({ node, themeId, depth = 0 }: BreadcrumbItemProps
           <div className="prose prose-sm max-w-none flex-1">
             <Markdown>{node.body_md}</Markdown>
           </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                size="icon-sm"
-                variant="ghost"
-                aria-label="Breadcrumb actions"
-                className="text-muted-foreground"
-                disabled={removeMutation.isPending}
-              >
-                <MoreHorizontal />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent onCloseAutoFocus={(e) => e.preventDefault()}>
-              <DropdownMenuItem onSelect={startEditing}>Edit</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setReplying(true)}>
-                Reply
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                variant="destructive"
-                onSelect={() => setConfirmingDelete(true)}
-              >
-                Delete
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <ActionsMenu
+            label="Breadcrumb actions"
+            triggerRef={menuRef}
+            actions={[
+              { label: "Edit", onSelect: startEditing },
+              { label: "Reply", onSelect: () => setReplying(true) },
+              {
+                label: "Delete",
+                onSelect: () => setConfirmingDelete(true),
+                destructive: true,
+                disabled: removeMutation.isPending,
+              },
+            ]}
+          />
         </div>
         <time className="block text-xs text-muted-foreground">
           {formatDate(node.created_at)}
@@ -180,6 +166,7 @@ export function BreadcrumbItem({ node, themeId, depth = 0 }: BreadcrumbItemProps
               : "This permanently deletes the breadcrumb. It can't be undone."
           }
           onConfirm={() => removeMutation.mutate()}
+          returnFocusRef={menuRef}
         />
         {removeMutation.error && (
           <p className="text-sm text-destructive">

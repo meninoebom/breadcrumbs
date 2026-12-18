@@ -25,14 +25,20 @@ function Digests() {
 
   const generate = useMutation({
     mutationFn: (type: DigestType) => generateDigest(type),
-    onSuccess: (digest) => {
-      queryClient.invalidateQueries({ queryKey: ["digests"] })
-      navigate({
-        to: "/writer/digests/$digestId",
-        params: { digestId: String(digest.id) },
-      })
-    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["digests"] }),
   })
+
+  // Callbacks passed to mutate() are skipped once this page unmounts, so a
+  // finished digest never pulls the writer away from another page.
+  function generateAndOpen(type: DigestType) {
+    generate.mutate(type, {
+      onSuccess: (digest) =>
+        navigate({
+          to: "/writer/digests/$digestId",
+          params: { digestId: String(digest.id) },
+        }),
+    })
+  }
 
   return (
     <div className="space-y-4">
@@ -45,7 +51,7 @@ function Digests() {
               size="sm"
               variant="outline"
               disabled={generate.isPending}
-              onClick={() => generate.mutate(type)}
+              onClick={() => generateAndOpen(type)}
             >
               {generate.isPending && generate.variables === type
                 ? "Generating…"
@@ -90,6 +96,7 @@ function Digests() {
                   <span className="tabular-nums">
                     {digest.period_start} to {digest.period_end}
                   </span>
+                  {digest.digest_type === "monthly" && <span>Monthly</span>}
                   <Badge
                     variant={digest.status === "draft" ? "secondary" : "outline"}
                   >

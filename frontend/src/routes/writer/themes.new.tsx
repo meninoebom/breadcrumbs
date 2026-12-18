@@ -45,6 +45,7 @@ function NewTheme() {
       <Textarea
         aria-label="Theme text"
         value={body}
+        readOnly={create.isPending}
         onChange={(e) => setBody(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && canSave) {

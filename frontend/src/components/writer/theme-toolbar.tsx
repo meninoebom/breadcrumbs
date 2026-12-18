@@ -1,23 +1,19 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react"
+import { ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { deleteTheme } from "@/lib/api"
 import { writerThemesQuery } from "@/lib/queries"
 import type { ThemePublic, Visibility } from "@/lib/types"
 import { draftQueue } from "@/lib/writer-themes"
+import { ActionsMenu } from "./actions-menu"
 import { ConfirmDelete } from "./confirm-delete"
 
 interface ThemeToolbarProps {
   theme: ThemePublic
   hasUnsavedText: boolean
+  isTextEmpty: boolean
   isSaving: boolean
   justPublished: boolean
   onSetVisibility: (visibility: Visibility) => void
@@ -26,12 +22,14 @@ interface ThemeToolbarProps {
 export function ThemeToolbar({
   theme,
   hasUnsavedText,
+  isTextEmpty,
   isSaving,
   justPublished,
   onSetVisibility,
 }: ThemeToolbarProps) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const menuRef = useRef<HTMLButtonElement>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const { data: themes } = useQuery(writerThemesQuery())
   const queue = themes && draftQueue(themes, theme)
@@ -91,36 +89,33 @@ export function ThemeToolbar({
           {isDraft && (
             <Button
               size="sm"
-              disabled={isSaving}
+              disabled={isSaving || isTextEmpty}
               onClick={() => onSetVisibility("published")}
             >
               {hasUnsavedText ? "Save and publish" : "Publish"}
             </Button>
           )}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="icon-sm" variant="ghost" aria-label="Theme actions">
-                <MoreHorizontal />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent>
-              {!isDraft && (
-                <DropdownMenuItem
-                  disabled={isSaving}
-                  onSelect={() => onSetVisibility("draft")}
-                >
-                  Unpublish
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuItem
-                variant="destructive"
-                disabled={remove.isPending}
-                onSelect={() => setConfirmingDelete(true)}
-              >
-                Delete theme
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <ActionsMenu
+            label="Theme actions"
+            triggerRef={menuRef}
+            actions={[
+              ...(isDraft
+                ? []
+                : [
+                    {
+                      label: "Unpublish",
+                      onSelect: () => onSetVisibility("draft"),
+                      disabled: isSaving || isTextEmpty,
+                    },
+                  ]),
+              {
+                label: "Delete theme",
+                onSelect: () => setConfirmingDelete(true),
+                destructive: true,
+                disabled: remove.isPending,
+              },
+            ]}
+          />
         </div>
       </div>
 
@@ -159,6 +154,7 @@ export function ThemeToolbar({
         title="Delete this theme?"
         description="This permanently deletes the theme and all its breadcrumbs. It can't be undone."
         onConfirm={() => remove.mutate()}
+        returnFocusRef={menuRef}
       />
     </div>
   )

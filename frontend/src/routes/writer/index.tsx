@@ -112,13 +112,24 @@ function ThemeSearch() {
   const navigate = Route.useNavigate()
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
+  const inputRef = useRef<HTMLInputElement>(null)
+  const requested = useRef(q)
+
   useEffect(() => () => clearTimeout(timer.current), [])
+
+  useEffect(() => {
+    if (q === requested.current) return
+    clearTimeout(timer.current)
+    requested.current = q
+    if (inputRef.current) inputRef.current.value = q ?? ""
+  }, [q])
 
   function searchSoon(text: string) {
     clearTimeout(timer.current)
     timer.current = setTimeout(() => {
+      requested.current = text.trim() || undefined
       navigate({
-        search: (prev) => ({ ...prev, q: text.trim() || undefined }),
+        search: (prev) => ({ ...prev, q: requested.current }),
         replace: true,
       })
     }, SEARCH_DELAY_MS)
@@ -131,6 +142,7 @@ function ThemeSearch() {
         type="search"
         aria-label="Search themes, breadcrumbs and tags"
         placeholder="Search themes"
+        ref={inputRef}
         defaultValue={q}
         onChange={(e) => searchSoon(e.target.value)}
         className="pl-8"

@@ -15,6 +15,8 @@ interface ConfirmDeleteProps {
   title: string
   description: string
   onConfirm: () => void
+  /** Gets keyboard focus back when the dialog closes. */
+  returnFocusRef: React.RefObject<HTMLElement | null>
 }
 
 export function ConfirmDelete({
@@ -23,10 +25,16 @@ export function ConfirmDelete({
   title,
   description,
   onConfirm,
+  returnFocusRef,
 }: ConfirmDeleteProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent
+        onCloseAutoFocus={(e) => {
+          e.preventDefault()
+          returnFocusRef.current?.focus()
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>

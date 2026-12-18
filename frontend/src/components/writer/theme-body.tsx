@@ -68,6 +68,7 @@ export function ThemeBody({
       <Textarea
         aria-label="Theme text"
         value={edit}
+        readOnly={isSaving}
         onChange={(e) => onEdit(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && canSave) {
@@ -84,6 +85,11 @@ export function ThemeBody({
         <div className="rounded-md border p-3">
           <MarkdownPreview body={edit} />
         </div>
+      )}
+      {edit.trim() === "" && (
+        <p className="text-sm text-muted-foreground">
+          A theme needs some text before you can save or publish it.
+        </p>
       )}
       <div className="flex items-center gap-2">
         <Button size="sm" onClick={onSave} disabled={!canSave}>

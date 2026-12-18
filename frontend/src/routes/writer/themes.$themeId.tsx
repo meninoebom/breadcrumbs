@@ -48,7 +48,7 @@ function ThemePage() {
 
   if (themeLoading) return <EditorSkeleton />
 
-  if (themeError) {
+  if (!theme && themeError) {
     const is404 = themeError.message.includes("(404)")
     return (
       <div className="py-12 text-center space-y-4">
@@ -89,13 +89,15 @@ function ThemeEditor({ theme }: { theme: ThemePublic }) {
     },
   })
 
-  const unsavedText = hasUnsavedText && edit.trim() ? { body_md: edit.trim() } : {}
+  const isTextEmpty = edit !== null && edit.trim() === ""
+  const unsavedText = hasUnsavedText ? { body_md: edit.trim() } : {}
 
   return (
     <div className="space-y-6">
       <ThemeToolbar
         theme={theme}
         hasUnsavedText={hasUnsavedText}
+        isTextEmpty={isTextEmpty}
         isSaving={update.isPending}
         justPublished={justPublished}
         onSetVisibility={(visibility) =>
