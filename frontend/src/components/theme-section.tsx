@@ -49,10 +49,7 @@ export function ThemeSection({ theme, variant = "feed", animate = true }: ThemeS
           <img
             src={theme.image_url}
             alt=""
-            className={cn(
-              "w-full rounded-lg object-cover",
-              variant === "permalink" ? "aspect-[5/2]" : "aspect-[3/1]",
-            )}
+            className="w-full rounded-lg object-cover object-[50%_25%] aspect-[12/5]"
           />
         )}
         <div
