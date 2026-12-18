@@ -25,10 +25,10 @@ export function ThemeRow({ theme, showDraftBadge }: ThemeRowProps) {
           src={theme.image_url}
           alt=""
           loading="lazy"
-          className="size-14 shrink-0 rounded object-cover"
+          className="aspect-[12/5] w-24 shrink-0 rounded object-cover object-[50%_25%] md:w-32"
         />
       ) : (
-        <span className="flex size-14 shrink-0 items-center justify-center rounded border border-dashed text-muted-foreground">
+        <span className="flex aspect-[12/5] w-24 shrink-0 items-center justify-center md:w-32 rounded border border-dashed text-muted-foreground">
           <ImageIcon className="size-4" aria-label="No cover image" />
         </span>
       )}

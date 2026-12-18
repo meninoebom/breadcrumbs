@@ -49,7 +49,7 @@ export function ThemeImagePicker({ theme }: { theme: ThemePublic }) {
 
       {images.data ? (
         <>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid max-w-sm gap-2">
             {images.data.candidates.map((url, i) => (
               <button
                 key={url}
@@ -59,7 +59,7 @@ export function ThemeImagePicker({ theme }: { theme: ThemePublic }) {
                 disabled={choose.isPending}
                 className="relative overflow-hidden rounded outline-none hover:ring-2 hover:ring-primary focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60"
               >
-                <img src={url} alt="" className="aspect-square w-full object-cover" />
+                <img src={url} alt="" className="aspect-[12/5] w-full object-cover" />
                 {choose.isPending && choose.variables === url && (
                   <Loader2 className="absolute inset-0 m-auto size-6 animate-spin" />
                 )}
@@ -77,7 +77,7 @@ export function ThemeImagePicker({ theme }: { theme: ThemePublic }) {
           <img
             src={theme.image_url}
             alt=""
-            className="aspect-square w-full max-w-80 rounded object-cover"
+            className="aspect-[12/5] w-full max-w-sm rounded object-cover object-[50%_25%]"
           />
         )
       )}

@@ -156,7 +156,7 @@ function RowsSkeleton() {
     <div className="animate-pulse divide-y">
       {[1, 2, 3, 4, 5].map((i) => (
         <div key={i} className="flex gap-4 py-3">
-          <div className="size-14 rounded bg-muted" />
+          <div className="aspect-[12/5] w-24 rounded bg-muted md:w-32" />
           <div className="flex-1 space-y-2 py-1">
             <div className="h-4 w-3/4 rounded bg-muted" />
             <div className="h-3 w-40 rounded bg-muted" />
