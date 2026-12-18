@@ -72,6 +72,17 @@ def test_suggest_tags_normalizes_raw_output(client, theme):
     assert response.json()["tags"] == ["deep-work", "mind-fullness", "self-care"]
 
 
+def test_suggest_tags_accepts_json_wrapped_in_a_code_fence(client, theme):
+    mock_response = _make_claude_response([])
+    mock_response.content[0].text = '```json\n{"tags": ["ai", "labor"]}\n```'
+    with patch("app.tag_suggester.anthropic.Anthropic") as mock_cls:
+        mock_cls.return_value.messages.create.return_value = mock_response
+        response = client.post(f"/api/themes/{theme.id}/suggest-tags")
+
+    assert response.status_code == 200
+    assert response.json()["tags"] == ["ai", "labor"]
+
+
 def test_suggest_tags_returns_404_for_missing_theme(client):
     with patch("app.tag_suggester.anthropic.Anthropic"):
         response = client.post("/api/themes/999/suggest-tags")

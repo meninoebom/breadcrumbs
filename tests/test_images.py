@@ -358,11 +358,11 @@ def test_claude_visualizer_rejects_whitespace_only_response():
 # long-poll expired), and a fake that raises instantly can never reproduce it.
 
 
-def _pred_json(pid: str, status: str, output=None, error=None) -> dict:
+def _pred_json(pid: str, status: str, output=None, error=None, version="v1") -> dict:
     return {
         "id": pid,
         "model": "black-forest-labs/flux-schnell-lora",
-        "version": "v1",
+        "version": version,
         "status": status,
         "input": {"prompt": "x"},
         "output": output,
@@ -424,6 +424,7 @@ class FakePool:
         self._live[pid] = {
             "statuses": list(plan["statuses"]),
             "output": plan.get("output"),
+            "version": plan.get("version", "v1"),
         }
         return httpx.Response(201, json=self._render(pid))
 
@@ -434,7 +435,7 @@ class FakePool:
     def _render(self, pid: str) -> dict:
         status = self._advance(pid)
         output = self._live[pid]["output"] if status == "succeeded" else None
-        return _pred_json(pid, status, output)
+        return _pred_json(pid, status, output, version=self._live[pid]["version"])
 
     def _get(self, pid: str) -> httpx.Response:
         return httpx.Response(200, json=self._render(pid))
@@ -508,6 +509,16 @@ def test_wedged_pool_fails_over_to_the_next_model():
 
     assert generator.generate("prompt") == ["https://r/ok.webp"]
     assert pool.models == ["pool-a/model", "pool-b/model"], "retry reused the bad pool"
+
+
+def test_prediction_with_null_version_is_accepted():
+    pool = FakePool({
+        "statuses": ["processing", "succeeded"],
+        "output": ["https://r/ok.webp"],
+        "version": None,
+    })
+
+    assert _generator(pool).generate("x") == ["https://r/ok.webp"]
 
 
 def test_slow_to_schedule_prediction_is_not_killed():
@@ -686,6 +697,9 @@ def _fake_http_response(status: int = 200, content: bytes = b"\x89PNG\r\n\x1a\n_
         ("https://replicate.delivery/x/out.webp", True),
         ("https://pbxt.replicate.delivery/x/y.webp", True),
         ("https://cdn.replicate.delivery/x.webp", True),
+        ("https://ai-gateway-outputs.0d37909e38d3e99c29fa2cd343ac421a.r2.cloudflarestorage.com/provider-outputs/a/b?X-Amz-Expires=86400", True),
+        ("https://other-bucket.0d37909e38d3e99c29fa2cd343ac421a.r2.cloudflarestorage.com/x.webp", False),
+        ("https://ai-gateway-outputs.attacker.r2.cloudflarestorage.com/x.webp", False),
         ("http://replicate.delivery/x.webp", False),
         ("https://evil.example.com/x.webp", False),
         ("https://replicate.delivery.evil.com/x.webp", False),

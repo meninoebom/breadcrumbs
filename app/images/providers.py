@@ -26,6 +26,11 @@ from app.storage import put_object
 
 logger = logging.getLogger(__name__)
 
+# Replicate's API returns "version": null for some official models, but SDK 1.0.7
+# declares the field a required string and raises after the prediction is already
+# created and billed. Remove once a stable SDK release accepts null.
+replicate.prediction.Prediction.__fields__["version"].allow_none = True
+
 
 # ---------- Claude visualizer ----------
 
@@ -403,7 +408,13 @@ class ReplicateImageGenerator:
 
 # ---------- R2 image store ----------
 
-DEFAULT_ALLOWED_HOSTS = frozenset({"replicate.delivery", "pbxt.replicate.delivery"})
+# Replicate serves some official models' outputs from its own R2 bucket. Keep that entry
+# to the full bucket host: anyone can create a bucket under r2.cloudflarestorage.com.
+DEFAULT_ALLOWED_HOSTS = frozenset({
+    "replicate.delivery",
+    "pbxt.replicate.delivery",
+    "ai-gateway-outputs.0d37909e38d3e99c29fa2cd343ac421a.r2.cloudflarestorage.com",
+})
 
 CONTENT_TYPE_EXTENSIONS = {
     "image/webp": ".webp",
