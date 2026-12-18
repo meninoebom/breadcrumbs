@@ -81,7 +81,7 @@ export function ThemeImagePicker({ theme }: ThemeImagePickerProps) {
         <img
           src={theme.image_url}
           alt=""
-          className="w-32 h-32 rounded object-cover"
+          className="w-full max-w-sm rounded object-cover object-[50%_25%] aspect-[12/5]"
         />
       )}
 
@@ -112,7 +112,7 @@ export function ThemeImagePicker({ theme }: ThemeImagePickerProps) {
                 <img
                   src={url}
                   alt=""
-                  className="w-full aspect-square object-cover group-hover:opacity-90"
+                  className="w-full aspect-[12/5] object-cover group-hover:opacity-90"
                 />
               </button>
             ))}

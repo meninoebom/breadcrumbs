@@ -211,7 +211,7 @@ class ReplicateImageGenerator:
     def __init__(
         self,
         models: Sequence[str] = DEFAULT_FLUX_MODELS,
-        aspect_ratio: str = "1:1",
+        aspect_ratio: str = "21:9",
         num_outputs: int = 4,
         timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
         create_attempts: int = DEFAULT_CREATE_ATTEMPTS,

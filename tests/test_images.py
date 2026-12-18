@@ -610,7 +610,7 @@ def test_generator_sends_correct_input_shape_and_does_not_block_on_create():
     body = pool.bodies[0]
     assert body["input"]["prompt"] == "a scene"
     assert body["input"]["num_outputs"] == 1
-    assert body["input"]["aspect_ratio"] == "1:1"
+    assert body["input"]["aspect_ratio"] == "21:9"
     assert body["input"]["output_format"] == "webp"
     # wait=False must not become a long-poll: we own the polling now.
     assert "Prefer" not in pool.headers[0]
