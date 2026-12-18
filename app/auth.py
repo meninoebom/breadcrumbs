@@ -54,3 +54,14 @@ def require_admin(
         raise HTTPException(status_code=401, detail="Token expired")
     except jwt.InvalidTokenError:
         raise HTTPException(status_code=401, detail="Invalid token")
+
+
+def is_admin(
+    authorization: str = Header(None),
+    x_api_key: str = Header(None),
+) -> bool:
+    """For public reads that show the admin more. Bad credentials still raise 401."""
+    if not authorization and not x_api_key:
+        return False
+    require_admin(authorization, x_api_key)
+    return True

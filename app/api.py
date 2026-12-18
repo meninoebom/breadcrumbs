@@ -18,7 +18,7 @@ from sqlmodel import Session, SQLModel, col, func, or_, select
 
 import anthropic as anthropic_lib
 
-from app.auth import create_access_token, require_admin, verify_admin_password
+from app.auth import create_access_token, is_admin, require_admin, verify_admin_password
 from app.db import get_session
 from app.feed import months_to_collapse
 from app.tag_suggester import suggest_tags
@@ -35,6 +35,7 @@ from app.models import (
     BreadcrumbPublic,
     Digest,
     DigestPublic,
+    DigestStatus,
     DigestType,
     MonthSummary,
     Tag,
@@ -189,6 +190,13 @@ def create_theme(
     return theme
 
 
+def _get_readable_theme(session: Session, theme_id: int, admin: bool) -> Theme:
+    theme = session.get(Theme, theme_id)
+    if not theme or not (admin or theme.visibility == Visibility.published):
+        raise HTTPException(status_code=404, detail="Theme not found")
+    return theme
+
+
 def _parse_month(month: str) -> tuple[date, date]:
     """Return (start, next_month_start) for a YYYY-MM string."""
     try:
@@ -213,8 +221,12 @@ def list_themes(
     month: Optional[str] = None,
     limit: int = Query(default=20, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
+    admin: bool = Depends(is_admin),
 ):
     statement = select(Theme)
+
+    if not admin:
+        statement = statement.where(Theme.visibility == Visibility.published)
 
     if visibility:
         statement = statement.where(Theme.visibility == visibility)
@@ -287,7 +299,9 @@ def list_months(session: Session = Depends(get_session)):
     # Fetch any monthly digest whose period_start lies in one of the collapsed
     # months in a single query, then index by (year, month).
     monthly_digests = session.exec(
-        select(Digest).where(Digest.digest_type == DigestType.monthly)
+        select(Digest)
+        .where(Digest.digest_type == DigestType.monthly)
+        .where(Digest.status != DigestStatus.draft)
     ).all()
     digest_by_month: dict[tuple[int, int], Digest] = {}
     for digest in monthly_digests:
@@ -313,11 +327,9 @@ def list_months(session: Session = Depends(get_session)):
 def get_theme(
     theme_id: int,
     session: Session = Depends(get_session),
+    admin: bool = Depends(is_admin),
 ):
-    theme = session.get(Theme, theme_id)
-    if not theme:
-        raise HTTPException(status_code=404, detail="Theme not found")
-    return theme
+    return _get_readable_theme(session, theme_id, admin)
 
 
 @router.put("/themes/{theme_id}", response_model=ThemePublic)
@@ -531,10 +543,9 @@ def create_breadcrumb(
 def list_breadcrumbs(
     theme_id: int,
     session: Session = Depends(get_session),
+    admin: bool = Depends(is_admin),
 ):
-    theme = session.get(Theme, theme_id)
-    if not theme:
-        raise HTTPException(status_code=404, detail="Theme not found")
+    _get_readable_theme(session, theme_id, admin)
 
     statement = (
         select(Breadcrumb)
@@ -588,13 +599,19 @@ def delete_breadcrumb(
 
 
 @router.get("/tags", response_model=list[TagWithCount])
-def list_tags(session: Session = Depends(get_session)):
+def list_tags(
+    session: Session = Depends(get_session),
+    admin: bool = Depends(is_admin),
+):
     statement = (
-        select(Tag, func.count(ThemeTag.theme_id).label("theme_count"))
+        select(Tag, func.count(Theme.id).label("theme_count"))
         .outerjoin(ThemeTag, Tag.id == ThemeTag.tag_id)
+        .outerjoin(Theme, Theme.id == ThemeTag.theme_id)
         .group_by(Tag.id)
         .order_by(nulls_last(Tag.position), Tag.name)
     )
+    if not admin:
+        statement = statement.where(Theme.visibility == Visibility.published)
     results = session.exec(statement).all()
     return [
         TagWithCount(id=tag.id, name=tag.name, theme_count=count)
@@ -606,13 +623,14 @@ def list_tags(session: Session = Depends(get_session)):
 def get_themes_by_tag(
     tag_name: str,
     session: Session = Depends(get_session),
+    admin: bool = Depends(is_admin),
 ):
     tag = session.exec(
         select(Tag).where(func.lower(Tag.name) == tag_name.lower())
     ).first()
     if not tag:
         raise HTTPException(status_code=404, detail="Tag not found")
-    return tag.themes
+    return [t for t in tag.themes if admin or t.visibility == Visibility.published]
 
 
 class TagReorderRequest(SQLModel, table=False):

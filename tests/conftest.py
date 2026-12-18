@@ -14,7 +14,7 @@ from sqlmodel.pool import StaticPool
 # Import models to ensure they're registered before creating tables
 from app.models import Breadcrumb, Digest, DigestSend, Subscriber, Tag, Theme, ThemeTag
 from app.api import app
-from app.auth import require_admin
+from app.auth import is_admin, require_admin
 from app.db import get_session
 
 
@@ -45,6 +45,7 @@ def client_fixture(session: Session):
 
     app.dependency_overrides[get_session] = get_session_override
     app.dependency_overrides[require_admin] = lambda: None
+    app.dependency_overrides[is_admin] = lambda: True
     client = TestClient(app)
     yield client
     app.dependency_overrides.clear()

@@ -243,6 +243,10 @@ If yes, update this CLAUDE.md with the pattern or gotcha — don't wait to be as
 - If that happens, `os.getenv()` returns empty strings because `.env` hasn't been loaded yet
 - Fix: any module that reads env vars at module level should call `load_dotenv()` itself before `os.getenv()`
 
+**Drafts are private at the API, not just in the UI:**
+- Any public GET that returns themes or their breadcrumbs must take `admin: bool = Depends(is_admin)` and hide drafts when it is false. Filtering in the frontend leaked every draft through `/api/themes`.
+- `is_admin` returns 401 for a bad or expired token instead of treating it as anonymous, so an expired session sends the writer to login rather than making drafts vanish.
+
 **TanStack Router route tree must be committed:**
 - `frontend/src/routeTree.gen.ts` is auto-generated during `vite dev` when route files change
 - Docker builds run `tsc` before `vite build`, so the route tree must be pre-committed
