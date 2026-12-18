@@ -1,0 +1,106 @@
+import { createFileRoute, Link } from "@tanstack/react-router"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { fetchAllDigests, generateDigest } from "@/lib/api"
+import type { DigestPublic, DigestType } from "@/lib/types"
+
+export const Route = createFileRoute("/writer/digests/")({
+  component: Digests,
+})
+
+const STATUS_LABEL: Record<DigestPublic["status"], string> = {
+  draft: "Draft",
+  published: "Published, not emailed",
+  sent: "Emailed",
+}
+
+function Digests() {
+  const navigate = Route.useNavigate()
+  const queryClient = useQueryClient()
+  const { data: digests, error } = useQuery({
+    queryKey: ["digests", "admin"],
+    queryFn: fetchAllDigests,
+  })
+
+  const generate = useMutation({
+    mutationFn: (type: DigestType) => generateDigest(type),
+    onSuccess: (digest) => {
+      queryClient.invalidateQueries({ queryKey: ["digests"] })
+      navigate({
+        to: "/writer/digests/$digestId",
+        params: { digestId: String(digest.id) },
+      })
+    },
+  })
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-lg font-semibold tracking-tight">Digests</h1>
+        <div className="flex gap-2">
+          {(["weekly", "monthly"] as const).map((type) => (
+            <Button
+              key={type}
+              size="sm"
+              variant="outline"
+              disabled={generate.isPending}
+              onClick={() => generate.mutate(type)}
+            >
+              {generate.isPending && generate.variables === type
+                ? "Generating…"
+                : `Generate ${type}`}
+            </Button>
+          ))}
+        </div>
+      </div>
+
+      {(generate.error ?? error) && (
+        <p className="text-sm text-destructive">
+          {(generate.error ?? error)?.message}
+        </p>
+      )}
+
+      {!digests && !error && (
+        <div className="animate-pulse space-y-3">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-12 rounded bg-muted" />
+          ))}
+        </div>
+      )}
+
+      {digests?.length === 0 && (
+        <p className="py-12 text-center text-sm text-muted-foreground">
+          No digests yet. Generate one from this week or month's published
+          themes.
+        </p>
+      )}
+
+      {digests && digests.length > 0 && (
+        <ul className="divide-y">
+          {digests.map((digest) => (
+            <li key={digest.id}>
+              <Link
+                to="/writer/digests/$digestId"
+                params={{ digestId: String(digest.id) }}
+                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 text-sm no-underline hover:bg-muted/60 md:-mx-3 md:rounded-md md:px-3"
+              >
+                <span className="text-foreground">{digest.title}</span>
+                <span className="flex items-center gap-3 text-xs text-muted-foreground">
+                  <span className="tabular-nums">
+                    {digest.period_start} to {digest.period_end}
+                  </span>
+                  <Badge
+                    variant={digest.status === "draft" ? "secondary" : "outline"}
+                  >
+                    {STATUS_LABEL[digest.status]}
+                  </Badge>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}

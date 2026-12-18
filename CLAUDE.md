@@ -156,11 +156,15 @@ If you are a Claude Fable model, you are the owner and long-term maintainer of t
 - `hooks/use-draft.ts` — `useDraft(key, { enabled })`: localStorage-backed string
   with debounced persist, restore-on-mount, and `clear()` on save. Remount the
   consumer via a `key` prop when the storage key changes. Backs the breadcrumb
-  add form and the new-theme dialog so navigation never eats writing.
+  add form and the new-theme page so navigation never eats writing.
 - `components/writer/markdown-field.tsx` — `WritePreviewToggle` + `MarkdownPreview`
   (matches the read view's `prose prose-sm`). Keep the textarea mounted (hide via
   `cn(mode === "preview" && "hidden")`) so content, cursor, and the Cmd+Enter
   binding survive the toggle.
+- `hooks/use-theme-jobs.ts` — image generation and tag suggestions, held in the
+  mutation cache so a slow request survives moving to another draft. Put any new
+  slow per-theme request here, not in component state.
+- `hooks/use-unsaved-changes.ts` — asks before navigating away from an unsaved edit.
 - `components/writer/highlight-context.tsx` — `HighlightProvider` / `useHighlight`
   to flag a just-saved breadcrumb across the `BreadcrumbItem` recursion without
   prop-drilling.
@@ -211,7 +215,7 @@ If yes, update this CLAUDE.md with the pattern or gotcha — don't wait to be as
 - **Mobile responsive:** Horizontal scrollable tag pills on mobile, stacked header, touch-friendly targets
 - **Agent authoring:** OpenClaw skill enables content creation via Telegram (voice or text input) — to be replaced by a self-contained agent with SQLite + vector memory (see issue #40)
 - **Phone authoring (MCP connector):** an MCP server at `/mcp` exposes focused authoring tools (create/edit themes and breadcrumbs, find, publish/unpublish, suggest tags) to the Claude app as a custom connector, so content can be authored from a phone. Single token gate (`MCP_CONNECTOR_TOKEN`); deploys dark until the token is set. See `docs/mcp-authoring.md`.
-- **AI tag suggestions:** After theme creation, `POST /api/themes/{id}/suggest-tags` returns 3–5 Claude Haiku-generated tags; two-phase create dialog pre-fills chip input with sparkle (✨) indicators per AI-suggested tag
+- **AI tag suggestions:** After theme creation, `POST /api/themes/{id}/suggest-tags` returns 3–5 Claude Haiku-generated tags; suggestions appear beside the tag input in the writer, and clicking one adds it
 - **Sidebar digest nav:** Monthly digest links in left sidebar smooth-scroll to digest position in feed (desktop only)
 - **Theme permalinks:** Standalone `/themes/$themeId` pages for sharing individual themes, with hover-visible link icon in the feed
 - **Image uploads:** Upload images/GIFs to Cloudflare R2 via `POST /api/uploads`, insert markdown image syntax into breadcrumbs

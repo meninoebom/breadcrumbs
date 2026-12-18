@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { Pencil, Trash2, Check, X, MessageSquare } from "lucide-react"
+import { Check, MoreHorizontal, X } from "lucide-react"
 import Markdown from "react-markdown"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -10,16 +10,13 @@ import {
   type WritePreviewMode,
 } from "./markdown-field"
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes"
+import { ConfirmDelete } from "./confirm-delete"
 import { updateBreadcrumb, deleteBreadcrumb } from "@/lib/api"
 import { AddBreadcrumbForm } from "./add-breadcrumb-form"
 import { useHighlight } from "./highlight-context"
@@ -40,15 +37,10 @@ export function BreadcrumbItem({ node, themeId, depth = 0 }: BreadcrumbItemProps
   const [editing, setEditing] = useState(false)
   const [editMode, setEditMode] = useState<WritePreviewMode>("write")
   const [replying, setReplying] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [bodyMd, setBodyMd] = useState(node.body_md)
+  useUnsavedChanges(editing && bodyMd.trim() !== node.body_md)
   const isHighlighted = highlightedId === node.id
-
-  // Sync local state when prop changes (e.g. after mutation + refetch)
-  useEffect(() => {
-    if (!editing) {
-      setBodyMd(node.body_md)
-    }
-  }, [node.body_md, editing])
 
   const editMutation = useMutation({
     mutationFn: (data: { body_md: string }) =>
@@ -82,6 +74,7 @@ export function BreadcrumbItem({ node, themeId, depth = 0 }: BreadcrumbItemProps
   }
 
   function startEditing() {
+    setBodyMd(node.body_md)
     setEditMode("write")
     setEditing(true)
   }
@@ -91,7 +84,7 @@ export function BreadcrumbItem({ node, themeId, depth = 0 }: BreadcrumbItemProps
 
   if (editing) {
     return (
-      <div className="rounded-lg border p-3 space-y-3" style={indent > 0 ? { marginLeft: indent } : undefined}>
+      <div className="space-y-3 py-3" style={indent > 0 ? { marginLeft: indent } : undefined}>
         <div className="flex justify-end">
           <WritePreviewToggle mode={editMode} onChange={setEditMode} />
         </div>
@@ -138,8 +131,8 @@ export function BreadcrumbItem({ node, themeId, depth = 0 }: BreadcrumbItemProps
     <>
       <div
         className={cn(
-          "group rounded-lg border p-3 space-y-1 transition-colors duration-1000",
-          isHighlighted && "border-primary/40 bg-primary/10 duration-0",
+          "space-y-1 rounded-sm py-3 transition-colors duration-1000",
+          isHighlighted && "bg-primary/10 duration-0",
         )}
         style={indent > 0 ? { marginLeft: indent } : undefined}
       >
@@ -147,55 +140,47 @@ export function BreadcrumbItem({ node, themeId, depth = 0 }: BreadcrumbItemProps
           <div className="prose prose-sm max-w-none flex-1">
             <Markdown>{node.body_md}</Markdown>
           </div>
-          <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              onClick={() => setReplying(!replying)}
-              title="Reply"
-            >
-              <MessageSquare className="size-3.5" />
-            </Button>
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              onClick={startEditing}
-            >
-              <Pencil className="size-3.5" />
-            </Button>
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  disabled={removeMutation.isPending}
-                >
-                  <Trash2 className="size-3.5" />
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Delete breadcrumb?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    {hasChildren
-                      ? "This will delete this breadcrumb and all its replies. This action cannot be undone."
-                      : "This will permanently delete this breadcrumb. This action cannot be undone."}
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => removeMutation.mutate()}>
-                    Delete
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-          </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label="Breadcrumb actions"
+                className="text-muted-foreground"
+                disabled={removeMutation.isPending}
+              >
+                <MoreHorizontal />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent onCloseAutoFocus={(e) => e.preventDefault()}>
+              <DropdownMenuItem onSelect={startEditing}>Edit</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setReplying(true)}>
+                Reply
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                variant="destructive"
+                onSelect={() => setConfirmingDelete(true)}
+              >
+                Delete
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
         <time className="block text-xs text-muted-foreground">
           {formatDate(node.created_at)}
           {node.updated_at && <> &middot; edited</>}
         </time>
+        <ConfirmDelete
+          open={confirmingDelete}
+          onOpenChange={setConfirmingDelete}
+          title="Delete this breadcrumb?"
+          description={
+            hasChildren
+              ? "This deletes the breadcrumb and all its replies. It can't be undone."
+              : "This permanently deletes the breadcrumb. It can't be undone."
+          }
+          onConfirm={() => removeMutation.mutate()}
+        />
         {removeMutation.error && (
           <p className="text-sm text-destructive">
             {removeMutation.error.message}

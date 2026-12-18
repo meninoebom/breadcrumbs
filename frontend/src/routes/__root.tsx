@@ -7,9 +7,11 @@ import {
   useRouterState,
 } from "@tanstack/react-router"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { Search, PenLine, LogOut } from "lucide-react"
+import { Search, PenLine, LogOut, Plus } from "lucide-react"
 import type { StreamSearch } from "@/lib/types"
 import { isAuthenticated, logout } from "@/lib/auth"
+import { cn } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
 
 const TanStackRouterDevtools = import.meta.env.PROD
   ? () => null
@@ -74,6 +76,118 @@ function SearchBar() {
   )
 }
 
+function LogOutButton() {
+  return (
+    <button
+      type="button"
+      aria-label="Log out"
+      title="Log out"
+      onClick={() => {
+        logout()
+        window.location.href = "/"
+      }}
+      className="inline-flex items-center p-2 -m-2 text-muted-foreground hover:text-foreground"
+    >
+      <LogOut className="size-4" />
+    </button>
+  )
+}
+
+const WRITER_LINK =
+  "text-sm text-muted-foreground hover:text-foreground no-underline py-2"
+
+function WriterNav() {
+  const onDigests = useRouterState({
+    select: (s) => s.location.pathname.startsWith("/writer/digests"),
+  })
+
+  return (
+    <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-5 gap-y-1">
+      <Link
+        to="/"
+        search={{}}
+        className="mr-auto text-xl font-bold text-foreground no-underline md:mr-3"
+      >
+        Breadcrumbs
+      </Link>
+      <nav
+        aria-label="Writer"
+        className="order-last flex w-full items-center gap-5 md:order-none md:mr-auto md:w-auto"
+      >
+        <Link
+          to="/writer"
+          className={cn(WRITER_LINK, !onDigests && "font-medium text-foreground")}
+        >
+          Themes
+        </Link>
+        <Link
+          to="/writer/digests"
+          className={cn(WRITER_LINK, onDigests && "font-medium text-foreground")}
+        >
+          Digests
+        </Link>
+        <Link to="/" search={{}} className={cn(WRITER_LINK, "ml-auto md:ml-0")}>
+          View site
+        </Link>
+      </nav>
+      <LogOutButton />
+      <Button size="sm" asChild>
+        <Link to="/writer/themes/new" className="no-underline">
+          <Plus className="size-4" />
+          New theme
+        </Link>
+      </Button>
+    </div>
+  )
+}
+
+function ReaderNav() {
+  return (
+    <div className="mx-auto max-w-5xl flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+      <div>
+        <Link
+          to="/"
+          search={{}}
+          className="text-2xl font-bold no-underline text-foreground"
+        >
+          Breadcrumbs
+        </Link>
+        <p className="text-sm italic text-muted-foreground hidden md:block">
+          Traveler, there is no path. The path is made by walking.
+        </p>
+      </div>
+      <div className="flex items-center gap-3 w-full md:w-auto">
+        <SearchBar />
+        <Link
+          to="/about"
+          className="text-sm text-muted-foreground hover:text-foreground no-underline"
+        >
+          About
+        </Link>
+        {isAuthenticated() ? (
+          <>
+            <Link
+              to="/writer"
+              className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground no-underline"
+            >
+              <PenLine className="size-4" />
+              Write
+            </Link>
+            <LogOutButton />
+          </>
+        ) : (
+          <Link
+            to="/login"
+            className="text-sm text-muted-foreground hover:text-foreground no-underline"
+          >
+            Login
+          </Link>
+        )}
+      </div>
+    </div>
+  )
+}
+
 function RootLayout() {
   const isWriterRoute = useRouterState({
     select: (s) => s.location.pathname.startsWith("/writer"),
@@ -82,61 +196,22 @@ function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <div className="min-h-screen bg-background text-foreground">
-        <header className="border-b px-4 py-4 md:px-6">
-          <div className="mx-auto max-w-5xl flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-            <div>
-              <Link
-                to="/"
-                search={{}}
-                className="text-2xl font-bold no-underline text-foreground"
-              >
-                Breadcrumbs
-              </Link>
-              <p className="text-sm italic text-muted-foreground hidden md:block">
-                Traveler, there is no path. The path is made by walking.
-              </p>
-            </div>
-            <div className="flex items-center gap-3 w-full md:w-auto">
-              {!isWriterRoute && <SearchBar />}
-              <Link
-                to="/about"
-                className="text-sm text-muted-foreground hover:text-foreground no-underline"
-              >
-                About
-              </Link>
-              {isAuthenticated() ? (
-                <>
-                  <Link
-                    to="/writer"
-                    className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground no-underline"
-                  >
-                    <PenLine className="size-4" />
-                    Write
-                  </Link>
-                  <button
-                    onClick={() => {
-                      logout()
-                      window.location.href = "/"
-                    }}
-                    className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-                  >
-                    <LogOut className="size-4" />
-                  </button>
-                </>
-              ) : (
-                <Link
-                  to="/login"
-                  className="text-sm text-muted-foreground hover:text-foreground no-underline"
-                >
-                  Login
-                </Link>
-              )}
-            </div>
-          </div>
+        <header
+          className={cn("border-b px-4 md:px-6", isWriterRoute ? "py-3" : "py-4")}
+        >
+          {isWriterRoute ? <WriterNav /> : <ReaderNav />}
         </header>
-        <main className="mx-auto max-w-5xl px-4 py-6 md:px-6 md:py-8">
-          <Outlet />
-        </main>
+        {isWriterRoute ? (
+          <main className="px-4 py-6 md:px-6">
+            <div className="mx-auto max-w-5xl">
+              <Outlet />
+            </div>
+          </main>
+        ) : (
+          <main className="mx-auto max-w-5xl px-4 py-6 md:px-6 md:py-8">
+            <Outlet />
+          </main>
+        )}
       </div>
       <React.Suspense>
         <TanStackRouterDevtools position="bottom-right" />

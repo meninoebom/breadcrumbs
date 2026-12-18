@@ -1,20 +1,23 @@
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { useQuery } from "@tanstack/react-query"
-import { fetchTheme, fetchBreadcrumbs } from "@/lib/api"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { fetchTheme, fetchBreadcrumbs, updateTheme } from "@/lib/api"
+import type { ThemePublic, ThemeUpdateInput } from "@/lib/types"
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes"
 import { buildTree } from "@/lib/tree"
-import { ThemeHeaderEditor } from "@/components/writer/theme-header-editor"
+import { ThemeBody } from "@/components/writer/theme-body"
+import { ThemeTags } from "@/components/writer/theme-tags"
+import { ThemeToolbar } from "@/components/writer/theme-toolbar"
 import { ThemeImagePicker } from "@/components/writer/theme-image-picker"
 import { BreadcrumbItem } from "@/components/writer/breadcrumb-item"
 import { AddBreadcrumbForm } from "@/components/writer/add-breadcrumb-form"
 import { HighlightProvider } from "@/components/writer/highlight-context"
-import { Separator } from "@/components/ui/separator"
 
 export const Route = createFileRoute("/writer/themes/$themeId")({
-  component: ThemeEditor,
+  component: ThemePage,
 })
 
-function ThemeEditor() {
+function ThemePage() {
   const { themeId } = Route.useParams()
   const id = Number(themeId)
   const isValidId = !Number.isNaN(id) && id > 0
@@ -29,21 +32,6 @@ function ThemeEditor() {
     enabled: isValidId,
   })
 
-  const {
-    data: breadcrumbs,
-    isLoading: breadcrumbsLoading,
-    error: breadcrumbsError,
-  } = useQuery({
-    queryKey: ["themes", id, "breadcrumbs"],
-    queryFn: () => fetchBreadcrumbs(id),
-    enabled: isValidId && !!theme,
-  })
-
-  const tree = useMemo(
-    () => (breadcrumbs ? buildTree(breadcrumbs) : []),
-    [breadcrumbs],
-  )
-
   if (!isValidId) {
     return (
       <div className="py-12 text-center space-y-4">
@@ -52,7 +40,7 @@ function ThemeEditor() {
           to="/writer"
           className="text-sm text-muted-foreground hover:text-foreground no-underline"
         >
-          &larr; Back to dashboard
+          &larr; Back to themes
         </Link>
       </div>
     )
@@ -71,7 +59,7 @@ function ThemeEditor() {
           to="/writer"
           className="text-sm text-muted-foreground hover:text-foreground no-underline"
         >
-          &larr; Back to dashboard
+          &larr; Back to themes
         </Link>
       </div>
     )
@@ -79,59 +67,122 @@ function ThemeEditor() {
 
   if (!theme) return null
 
+  return <ThemeEditor key={theme.id} theme={theme} />
+}
+
+function ThemeEditor({ theme }: { theme: ThemePublic }) {
+  const queryClient = useQueryClient()
+  const [edit, setEdit] = useState<string | null>(null)
+  const [justPublished, setJustPublished] = useState(false)
+  const hasUnsavedText = edit !== null && edit.trim() !== theme.body_md
+  useUnsavedChanges(hasUnsavedText)
+
+  const update = useMutation({
+    mutationFn: (changes: ThemeUpdateInput) => updateTheme(theme.id, changes),
+    onSuccess: (updated, changes) => {
+      queryClient.setQueryData(["themes", theme.id], updated)
+      queryClient.invalidateQueries({ queryKey: ["themes"] })
+      if (changes.body_md) setEdit(null)
+      if (changes.visibility) {
+        setJustPublished(changes.visibility === "published")
+      }
+    },
+  })
+
+  const unsavedText = hasUnsavedText && edit.trim() ? { body_md: edit.trim() } : {}
+
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
-      <ThemeHeaderEditor theme={theme} />
+    <div className="space-y-6">
+      <ThemeToolbar
+        theme={theme}
+        hasUnsavedText={hasUnsavedText}
+        isSaving={update.isPending}
+        justPublished={justPublished}
+        onSetVisibility={(visibility) =>
+          update.mutate({ visibility, ...unsavedText })
+        }
+      />
 
-      <ThemeImagePicker theme={theme} />
+      {update.error && (
+        <p className="text-sm text-destructive">{update.error.message}</p>
+      )}
 
-      <Separator />
+      <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,65ch)_18rem] lg:grid-rows-[auto_1fr] lg:justify-between">
+        <div className="min-w-0">
+          <ThemeBody
+            body={theme.body_md}
+            edit={edit}
+            onEdit={setEdit}
+            onSave={() =>
+              hasUnsavedText ? update.mutate(unsavedText) : setEdit(null)
+            }
+            isSaving={update.isPending}
+          />
+        </div>
+        <aside
+          aria-label="Theme settings"
+          className="space-y-8 lg:col-start-2 lg:row-span-2 lg:row-start-1"
+        >
+          <ThemeImagePicker theme={theme} />
+          <ThemeTags theme={theme} />
+        </aside>
+        <div className="min-w-0">
+          <Breadcrumbs themeId={theme.id} />
+        </div>
+      </div>
+    </div>
+  )
+}
 
-      <HighlightProvider>
-      <div className="space-y-4">
-        <h3 className="text-base font-semibold">
+function Breadcrumbs({ themeId }: { themeId: number }) {
+  const { data: breadcrumbs, error } = useQuery({
+    queryKey: ["themes", themeId, "breadcrumbs"],
+    queryFn: () => fetchBreadcrumbs(themeId),
+  })
+  const tree = useMemo(
+    () => (breadcrumbs ? buildTree(breadcrumbs) : []),
+    [breadcrumbs],
+  )
+
+  return (
+    <HighlightProvider>
+      <section aria-labelledby="breadcrumbs-heading" className="space-y-4">
+        <h2 id="breadcrumbs-heading" className="text-sm font-semibold">
           Breadcrumbs
-          {breadcrumbs && (
-            <span className="text-muted-foreground font-normal">
-              {" "}({breadcrumbs.length})
+          {breadcrumbs && breadcrumbs.length > 0 && (
+            <span className="ml-1.5 font-normal tabular-nums text-muted-foreground">
+              {breadcrumbs.length}
             </span>
           )}
-        </h3>
+        </h2>
 
-        {breadcrumbsLoading && <BreadcrumbsSkeleton />}
+        {!breadcrumbs && !error && <BreadcrumbsSkeleton />}
 
-        {breadcrumbsError && (
+        {error && (
           <p className="text-sm text-destructive">
-            Failed to load breadcrumbs: {breadcrumbsError.message}
-          </p>
-        )}
-
-        {breadcrumbs && breadcrumbs.length === 0 && (
-          <p className="text-sm text-muted-foreground italic py-4">
-            This theme has no breadcrumbs yet. Drop your first thought.
+            Could not load breadcrumbs. {error.message}
           </p>
         )}
 
         {tree.length > 0 && (
-          <div className="space-y-3">
+          <div className="divide-y border-y">
             {tree.map((node) => (
-              <BreadcrumbItem key={node.id} node={node} themeId={id} />
+              <div key={node.id}>
+                <BreadcrumbItem node={node} themeId={themeId} />
+              </div>
             ))}
           </div>
         )}
 
-        <Separator />
-
-        <AddBreadcrumbForm key={id} themeId={id} />
-      </div>
-      </HighlightProvider>
-    </div>
+        <AddBreadcrumbForm themeId={themeId} />
+      </section>
+    </HighlightProvider>
   )
 }
 
 function EditorSkeleton() {
   return (
-    <div className="max-w-3xl mx-auto space-y-6 animate-pulse">
+    <div className="max-w-[65ch] space-y-6 animate-pulse">
       <div className="space-y-3">
         <div className="h-7 bg-muted rounded w-64" />
         <div className="h-4 bg-muted rounded w-48" />

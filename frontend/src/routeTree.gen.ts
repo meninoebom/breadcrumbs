@@ -17,6 +17,8 @@ import { Route as WriterIndexRouteImport } from './routes/writer/index'
 import { Route as ThemesThemeIdRouteImport } from './routes/themes.$themeId'
 import { Route as DigestUnsubscribeRouteImport } from './routes/digest.unsubscribe'
 import { Route as DigestConfirmRouteImport } from './routes/digest.confirm'
+import { Route as WriterDigestsIndexRouteImport } from './routes/writer/digests.index'
+import { Route as WriterThemesNewRouteImport } from './routes/writer/themes.new'
 import { Route as WriterThemesThemeIdRouteImport } from './routes/writer/themes.$themeId'
 import { Route as WriterDigestsDigestIdRouteImport } from './routes/writer/digests.$digestId'
 import { Route as TagsTagNameThemesRouteImport } from './routes/tags.$tagName.themes'
@@ -61,6 +63,16 @@ const DigestConfirmRoute = DigestConfirmRouteImport.update({
   path: '/digest/confirm',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WriterDigestsIndexRoute = WriterDigestsIndexRouteImport.update({
+  id: '/digests/',
+  path: '/digests/',
+  getParentRoute: () => WriterRouteRoute,
+} as any)
+const WriterThemesNewRoute = WriterThemesNewRouteImport.update({
+  id: '/themes/new',
+  path: '/themes/new',
+  getParentRoute: () => WriterRouteRoute,
+} as any)
 const WriterThemesThemeIdRoute = WriterThemesThemeIdRouteImport.update({
   id: '/themes/$themeId',
   path: '/themes/$themeId',
@@ -89,6 +101,8 @@ export interface FileRoutesByFullPath {
   '/tags/$tagName/themes': typeof TagsTagNameThemesRoute
   '/writer/digests/$digestId': typeof WriterDigestsDigestIdRoute
   '/writer/themes/$themeId': typeof WriterThemesThemeIdRoute
+  '/writer/themes/new': typeof WriterThemesNewRoute
+  '/writer/digests/': typeof WriterDigestsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -101,6 +115,8 @@ export interface FileRoutesByTo {
   '/tags/$tagName/themes': typeof TagsTagNameThemesRoute
   '/writer/digests/$digestId': typeof WriterDigestsDigestIdRoute
   '/writer/themes/$themeId': typeof WriterThemesThemeIdRoute
+  '/writer/themes/new': typeof WriterThemesNewRoute
+  '/writer/digests': typeof WriterDigestsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -115,6 +131,8 @@ export interface FileRoutesById {
   '/tags/$tagName/themes': typeof TagsTagNameThemesRoute
   '/writer/digests/$digestId': typeof WriterDigestsDigestIdRoute
   '/writer/themes/$themeId': typeof WriterThemesThemeIdRoute
+  '/writer/themes/new': typeof WriterThemesNewRoute
+  '/writer/digests/': typeof WriterDigestsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -130,6 +148,8 @@ export interface FileRouteTypes {
     | '/tags/$tagName/themes'
     | '/writer/digests/$digestId'
     | '/writer/themes/$themeId'
+    | '/writer/themes/new'
+    | '/writer/digests/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -142,6 +162,8 @@ export interface FileRouteTypes {
     | '/tags/$tagName/themes'
     | '/writer/digests/$digestId'
     | '/writer/themes/$themeId'
+    | '/writer/themes/new'
+    | '/writer/digests'
   id:
     | '__root__'
     | '/'
@@ -155,6 +177,8 @@ export interface FileRouteTypes {
     | '/tags/$tagName/themes'
     | '/writer/digests/$digestId'
     | '/writer/themes/$themeId'
+    | '/writer/themes/new'
+    | '/writer/digests/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -226,6 +250,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DigestConfirmRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/writer/digests/': {
+      id: '/writer/digests/'
+      path: '/digests'
+      fullPath: '/writer/digests/'
+      preLoaderRoute: typeof WriterDigestsIndexRouteImport
+      parentRoute: typeof WriterRouteRoute
+    }
+    '/writer/themes/new': {
+      id: '/writer/themes/new'
+      path: '/themes/new'
+      fullPath: '/writer/themes/new'
+      preLoaderRoute: typeof WriterThemesNewRouteImport
+      parentRoute: typeof WriterRouteRoute
+    }
     '/writer/themes/$themeId': {
       id: '/writer/themes/$themeId'
       path: '/themes/$themeId'
@@ -254,12 +292,16 @@ interface WriterRouteRouteChildren {
   WriterIndexRoute: typeof WriterIndexRoute
   WriterDigestsDigestIdRoute: typeof WriterDigestsDigestIdRoute
   WriterThemesThemeIdRoute: typeof WriterThemesThemeIdRoute
+  WriterThemesNewRoute: typeof WriterThemesNewRoute
+  WriterDigestsIndexRoute: typeof WriterDigestsIndexRoute
 }
 
 const WriterRouteRouteChildren: WriterRouteRouteChildren = {
   WriterIndexRoute: WriterIndexRoute,
   WriterDigestsDigestIdRoute: WriterDigestsDigestIdRoute,
   WriterThemesThemeIdRoute: WriterThemesThemeIdRoute,
+  WriterThemesNewRoute: WriterThemesNewRoute,
+  WriterDigestsIndexRoute: WriterDigestsIndexRoute,
 }
 
 const WriterRouteRouteWithChildren = WriterRouteRoute._addFileChildren(

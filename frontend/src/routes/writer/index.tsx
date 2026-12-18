@@ -1,140 +1,154 @@
-import { useState } from "react"
-import { createFileRoute } from "@tanstack/react-router"
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
-import { fetchThemes, fetchAllDigests, generateDigest } from "@/lib/api"
-import { ThemeCard } from "@/components/writer/theme-card"
-import { DigestCard } from "@/components/writer/digest-card"
-import type { DigestPublic, DigestType, ThemePublic } from "@/lib/types"
-import { dateKey } from "@/lib/utils"
+import { useEffect, useRef } from "react"
+import { createFileRoute, Link } from "@tanstack/react-router"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
+import { Search } from "lucide-react"
+import { Input } from "@/components/ui/input"
+import { ThemeRow } from "@/components/writer/theme-row"
+import { writerThemesQuery } from "@/lib/queries"
+import { cn } from "@/lib/utils"
+import { THEME_VIEWS, themesInView, type ThemeView } from "@/lib/writer-themes"
 
-export const Route = createFileRoute("/writer/")({
-  component: WriterDashboard,
-})
-
-type FeedItem =
-  | { kind: "theme"; key: string; date: string; theme: ThemePublic }
-  | { kind: "digest"; key: string; date: string; digest: DigestPublic }
-
-function buildWriterFeed(
-  themes: ThemePublic[],
-  digests: DigestPublic[],
-): FeedItem[] {
-  const items: FeedItem[] = []
-
-  for (const theme of themes) {
-    items.push({
-      kind: "theme",
-      key: `theme-${theme.id}`,
-      date: dateKey(theme.created_at),
-      theme,
-    })
-  }
-
-  for (const digest of digests) {
-    items.push({
-      kind: "digest",
-      key: `digest-${digest.id}`,
-      date: digest.period_end,
-      digest,
-    })
-  }
-
-  items.sort((a, b) => b.date.localeCompare(a.date))
-  return items
+interface WriterSearch {
+  view?: ThemeView
+  q?: string
 }
 
-function WriterDashboard() {
-  const qc = useQueryClient()
+export const Route = createFileRoute("/writer/")({
+  validateSearch: (search: Record<string, unknown>): WriterSearch => ({
+    view: THEME_VIEWS.find((view) => view === search.view),
+    q: typeof search.q === "string" && search.q ? search.q : undefined,
+  }),
+  component: WriterThemes,
+})
 
+const VIEW_LABEL: Record<ThemeView, string> = {
+  drafts: "Drafts",
+  "no-image": "No image",
+  untagged: "Untagged",
+  all: "All",
+}
+
+const EMPTY_MESSAGE: Record<ThemeView, string> = {
+  drafts: "No drafts to review. Everything you've written is published.",
+  "no-image": "Every theme has a cover image.",
+  untagged: "Every theme has at least one tag.",
+  all: "No themes yet. Start one with New theme.",
+}
+
+const SEARCH_DELAY_MS = 250
+
+function WriterThemes() {
+  const { view = "drafts", q } = Route.useSearch()
   const {
     data: themes,
-    isLoading: themesLoading,
-    error: themesError,
-  } = useQuery({
-    queryKey: ["themes", {}],
-    queryFn: () => fetchThemes({}),
-  })
+    error,
+    isPlaceholderData,
+  } = useQuery({ ...writerThemesQuery(q), placeholderData: keepPreviousData })
 
-  const {
-    data: digests,
-    isLoading: digestsLoading,
-    error: digestsError,
-  } = useQuery({
-    queryKey: ["digests", "admin"],
-    queryFn: fetchAllDigests,
-  })
-
-  const [digestType, setDigestType] = useState<DigestType>("weekly")
-  const generate = useMutation({
-    mutationFn: (type: DigestType) => generateDigest(type),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["digests"] }),
-  })
-
-  if (themesLoading || digestsLoading) return <DashboardSkeleton />
-
-  if (themesError || digestsError) {
-    const msg = (themesError || digestsError)?.message ?? "Unknown error"
-    return <p className="text-destructive">Error: {msg}</p>
-  }
-
-  const feed = buildWriterFeed(themes ?? [], digests ?? [])
+  const visible = themes && themesInView(themes, view)
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold tracking-tight">Dashboard</h2>
-        <div className="flex items-center gap-1.5">
-          <select
-            value={digestType}
-            onChange={(e) => setDigestType(e.target.value as DigestType)}
-            className="text-xs text-muted-foreground bg-transparent border rounded px-1.5 py-1"
-          >
-            <option value="weekly">weekly</option>
-            <option value="monthly">monthly</option>
-          </select>
-          <button
-            onClick={() => generate.mutate(digestType)}
-            disabled={generate.isPending}
-            className="text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
-          >
-            {generate.isPending ? "Generating..." : "Generate Digest"}
-          </button>
-        </div>
+    <div className="space-y-4">
+      <h1 className="sr-only">Themes</h1>
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <nav
+          aria-label="Filter themes"
+          className="-mx-4 flex gap-1 overflow-x-auto px-4 md:mx-0 md:px-0"
+        >
+          {THEME_VIEWS.map((option) => (
+            <Link
+              key={option}
+              to="/writer"
+              search={{ view: option, q }}
+              aria-current={option === view ? "page" : undefined}
+              className={cn(
+                "shrink-0 rounded-md px-3 py-2 text-sm no-underline",
+                option === view
+                  ? "bg-muted font-medium text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {VIEW_LABEL[option]}
+              {themes && (
+                <span className="ml-1.5 tabular-nums text-muted-foreground">
+                  {themesInView(themes, option).length}
+                </span>
+              )}
+            </Link>
+          ))}
+        </nav>
+        <ThemeSearch />
       </div>
-      {generate.isError && (
-        <p className="text-xs text-destructive">{generate.error.message}</p>
+
+      {error && (
+        <p className="text-sm text-destructive">
+          Could not load your themes. {error.message}
+        </p>
       )}
 
-      {feed.length > 0 ? (
-        <div className="grid gap-4">
-          {feed.map((item) =>
-            item.kind === "theme" ? (
-              <ThemeCard key={item.key} theme={item.theme} />
-            ) : (
-              <DigestCard key={item.key} digest={item.digest} />
-            ),
-          )}
-        </div>
-      ) : (
-        <p className="text-muted-foreground italic text-center py-8">
-          Your notebook is empty. Start a new theme to begin leaving
-          breadcrumbs.
+      {!themes && !error && <RowsSkeleton />}
+
+      {visible && visible.length > 0 && (
+        <ul className={cn("divide-y", isPlaceholderData && "opacity-60")}>
+          {visible.map((theme) => (
+            <li key={theme.id}>
+              <ThemeRow theme={theme} showDraftBadge={view !== "drafts"} />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {visible && visible.length === 0 && (
+        <p className="py-12 text-center text-sm text-muted-foreground">
+          {q ? `Nothing here matches "${q}".` : EMPTY_MESSAGE[view]}
         </p>
       )}
     </div>
   )
 }
 
-function DashboardSkeleton() {
+function ThemeSearch() {
+  const { q } = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  function searchSoon(text: string) {
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => {
+      navigate({
+        search: (prev) => ({ ...prev, q: text.trim() || undefined }),
+        replace: true,
+      })
+    }, SEARCH_DELAY_MS)
+  }
+
   return (
-    <div className="max-w-3xl mx-auto grid gap-4">
-      {[1, 2, 3].map((i) => (
-        <div key={i} className="rounded-xl border p-6 space-y-3 animate-pulse">
-          <div className="flex justify-between">
-            <div className="h-5 bg-muted rounded w-48" />
-            <div className="h-5 bg-muted rounded w-16" />
+    <div className="relative md:w-64">
+      <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      <Input
+        type="search"
+        aria-label="Search themes, breadcrumbs and tags"
+        placeholder="Search themes"
+        defaultValue={q}
+        onChange={(e) => searchSoon(e.target.value)}
+        className="pl-8"
+      />
+    </div>
+  )
+}
+
+function RowsSkeleton() {
+  return (
+    <div className="animate-pulse divide-y">
+      {[1, 2, 3, 4, 5].map((i) => (
+        <div key={i} className="flex gap-4 py-3">
+          <div className="size-14 rounded bg-muted" />
+          <div className="flex-1 space-y-2 py-1">
+            <div className="h-4 w-3/4 rounded bg-muted" />
+            <div className="h-3 w-40 rounded bg-muted" />
           </div>
-          <div className="h-3 bg-muted rounded w-32" />
         </div>
       ))}
     </div>
