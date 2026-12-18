@@ -25,7 +25,7 @@ function formatDigestHeading(digest: DigestPublic): string {
 export function WeeklySummary({ digest }: { digest: DigestPublic }) {
   return (
     <section id={`digest-${digest.id}`}>
-      <h2 className="text-lg font-semibold tracking-tight mb-4 text-muted-foreground/70">
+      <h2 className="text-lg font-semibold tracking-tight mb-4 text-muted-foreground">
         {formatDigestHeading(digest)}
       </h2>
       <div className="relative rounded-lg border border-dashed border-border/60 bg-muted/20 px-5 py-4">

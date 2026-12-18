@@ -1,39 +1,24 @@
-import { createFileRoute, Link } from "@tanstack/react-router"
+import { createFileRoute } from "@tanstack/react-router"
 import { useQuery } from "@tanstack/react-query"
-import { ArrowLeft } from "lucide-react"
-import { fetchTheme } from "@/lib/api"
+import { BackLink } from "@/components/back-link"
+import { LoadError } from "@/components/load-error"
 import { ThemeSection } from "@/components/theme-section"
+import { ApiError, fetchTheme } from "@/lib/api"
 
 export const Route = createFileRoute("/themes/$themeId")({
   component: ThemePermalink,
 })
-
-const BackLink = () => (
-  <Link to="/" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-    <ArrowLeft className="h-3.5 w-3.5" />
-    Back to feed
-  </Link>
-)
 
 function ThemePermalink() {
   const { themeId } = Route.useParams()
   const id = Number(themeId)
   const isValidId = Number.isInteger(id) && id > 0
 
-  const { data: theme, isLoading, error } = useQuery({
+  const { data: theme, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ["themes", id],
     queryFn: () => fetchTheme(id),
     enabled: isValidId,
   })
-
-  if (!isValidId) {
-    return (
-      <div className="max-w-2xl mx-auto space-y-4 py-12 text-center">
-        <p className="text-destructive">This theme link is invalid.</p>
-        <BackLink />
-      </div>
-    )
-  }
 
   if (isLoading) {
     return (
@@ -44,15 +29,27 @@ function ThemePermalink() {
     )
   }
 
-  if (error || !theme) {
+  const isMissing =
+    !isValidId || (error instanceof ApiError && error.status === 404)
+
+  if (isMissing) {
     return (
       <div className="max-w-2xl mx-auto space-y-4 py-12 text-center">
-        <p className="text-destructive">
-          {error?.message?.includes("404")
-            ? "This theme could not be found."
-            : "Failed to load theme."}
-        </p>
+        <p>This theme doesn&apos;t exist, or it isn&apos;t published.</p>
         <BackLink />
+      </div>
+    )
+  }
+
+  if (!theme) {
+    return (
+      <div className="max-w-2xl mx-auto space-y-4">
+        <BackLink />
+        <LoadError
+          message="Couldn't load this theme."
+          onRetry={refetch}
+          retrying={isFetching}
+        />
       </div>
     )
   }

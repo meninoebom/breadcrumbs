@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { ChevronDown, Sparkles } from "lucide-react"
 import Markdown from "react-markdown"
+import { LoadError } from "@/components/load-error"
 import { ThemeSection } from "@/components/theme-section"
 import { WeeklySummary } from "@/components/weekly-summary"
 import { fetchThemes } from "@/lib/api"
@@ -32,7 +33,7 @@ export function CollapsedMonthCard({ month, digests, isOpen, onToggle }: Props) 
   const param = monthParam(month.year, month.month)
   const heading = formatMonthHeading(month.year, month.month)
 
-  const { data: themes, isLoading } = useQuery({
+  const { data: themes, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ["themes", { month: param, visibility: "published" }],
     queryFn: () => fetchThemes({ visibility: "published", month: param }),
     enabled: isOpen,
@@ -91,6 +92,14 @@ export function CollapsedMonthCard({ month, digests, isOpen, onToggle }: Props) 
 
           {isLoading && (
             <p className="text-sm text-muted-foreground italic">Loading…</p>
+          )}
+
+          {error && !themes && (
+            <LoadError
+              message={`Couldn't load ${heading}.`}
+              onRetry={refetch}
+              retrying={isFetching}
+            />
           )}
 
           {entries.map((item) =>

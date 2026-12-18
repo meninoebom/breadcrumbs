@@ -22,30 +22,43 @@ import { CSS } from "@dnd-kit/utilities"
 import { GripVertical } from "lucide-react"
 import { fetchTags, reorderTags } from "@/lib/api"
 import { isAuthenticated } from "@/lib/auth"
+import {
+  SUBJECT_COUNT,
+  matchingTags,
+  sortTags,
+  subjectTags,
+  type TagSort,
+} from "@/lib/tags"
 import type { StreamSearch, TagWithCount } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { Input } from "@/components/ui/input"
 import { TagSheet } from "@/components/tag-sheet"
 
-const VISIBLE_COUNT = 15
-const MOBILE_VISIBLE_COUNT = 12
 const SORT_STORAGE_KEY = "breadcrumbs-tag-sort"
 
-type TagSortOrder = "usage" | "alpha" | "custom"
+const SORT_LABELS: Record<TagSort, string> = {
+  custom: "My order",
+  alpha: "A to Z",
+  usage: "Most used",
+}
 
-function getStoredSort(): TagSortOrder {
+function availableSorts(): TagSort[] {
+  return isAuthenticated() ? ["custom", "alpha", "usage"] : ["alpha", "usage"]
+}
+
+function getStoredSort(): TagSort {
+  const sorts = availableSorts()
   try {
-    const v = localStorage.getItem(SORT_STORAGE_KEY)
-    if (v === "alpha" || v === "usage" || v === "custom") return v
-    return "custom"
+    const stored = localStorage.getItem(SORT_STORAGE_KEY)
+    return sorts.find((s) => s === stored) ?? sorts[0]
   } catch {
-    return "custom"
+    return sorts[0]
   }
 }
 
-function storeSort(order: TagSortOrder) {
+function storeSort(sort: TagSort) {
   try {
-    localStorage.setItem(SORT_STORAGE_KEY, order)
+    localStorage.setItem(SORT_STORAGE_KEY, sort)
   } catch {
     // ignore
   }
@@ -81,7 +94,6 @@ function getUsageTier(count: number, maxCount: number): number {
 }
 
 export function TagBar({ activeTag, horizontal = false }: TagBarProps) {
-  const [sortOrder, setSortOrder] = useState<TagSortOrder>(getStoredSort)
   const queryClient = useQueryClient()
 
   const { data: tags, error } = useQuery({
@@ -92,38 +104,18 @@ export function TagBar({ activeTag, horizontal = false }: TagBarProps) {
   // Local ordered state for optimistic drag reorder
   const [localOrder, setLocalOrder] = useState<number[] | null>(null)
 
-  const sortedTags = useMemo(() => {
-    if (!tags) return undefined
-    const base = tags.slice()
-
-    if (sortOrder === "custom") {
-      if (localOrder) {
-        const idToTag = new Map(tags.map((t) => [t.id, t]))
-        const ordered = localOrder.flatMap((id) => {
-          const t = idToTag.get(id)
-          return t ? [t] : []
-        })
-        // append any tags not in localOrder (newly created)
-        const inOrder = new Set(localOrder)
-        const rest = base.filter((t) => !inOrder.has(t.id))
-        return [...ordered, ...rest]
-      }
-      return base // server already returned in position order
-    }
-
-    return base.sort(
-      sortOrder === "usage"
-        ? (a, b) => b.theme_count - a.theme_count || a.name.localeCompare(b.name)
-        : (a, b) => a.name.localeCompare(b.name),
-    )
-  }, [tags, sortOrder, localOrder])
+  const orderedTags = useMemo(() => {
+    if (!tags || !localOrder) return tags
+    const idToTag = new Map(tags.map((t) => [t.id, t]))
+    const ordered = localOrder.flatMap((id) => idToTag.get(id) ?? [])
+    const inOrder = new Set(localOrder)
+    return [...ordered, ...tags.filter((t) => !inOrder.has(t.id))]
+  }, [tags, localOrder])
 
   const maxCount = useMemo(
-    () => sortedTags?.reduce((max, t) => Math.max(max, t.theme_count), 0) ?? 0,
-    [sortedTags],
+    () => orderedTags?.reduce((max, t) => Math.max(max, t.theme_count), 0) ?? 0,
+    [orderedTags],
   )
-
-  const canDrag = isAuthenticated() && sortOrder === "custom"
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -134,11 +126,11 @@ export function TagBar({ activeTag, horizontal = false }: TagBarProps) {
 
   function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event
-    if (!over || active.id === over.id || !sortedTags) return
+    if (!over || active.id === over.id || !orderedTags) return
 
-    const oldIndex = sortedTags.findIndex((t) => t.id === active.id)
-    const newIndex = sortedTags.findIndex((t) => t.id === over.id)
-    const reordered = arrayMove(sortedTags, oldIndex, newIndex)
+    const oldIndex = orderedTags.findIndex((t) => t.id === active.id)
+    const newIndex = orderedTags.findIndex((t) => t.id === over.id)
+    const reordered = arrayMove(orderedTags, oldIndex, newIndex)
     const newIds = reordered.map((t) => t.id)
     const prevOrder = localOrder
 
@@ -153,15 +145,6 @@ export function TagBar({ activeTag, horizontal = false }: TagBarProps) {
       })
   }
 
-  function cycleSortOrder() {
-    const next: TagSortOrder =
-      sortOrder === "custom" ? "usage" : sortOrder === "usage" ? "alpha" : "custom"
-    setSortOrder(next)
-    storeSort(next)
-    // clear local order when leaving custom mode
-    if (next !== "custom") setLocalOrder(null)
-  }
-
   if (error) {
     console.error("Failed to load tags:", error.message)
     return (
@@ -171,8 +154,8 @@ export function TagBar({ activeTag, horizontal = false }: TagBarProps) {
     )
   }
 
-  if (!sortedTags) return null
-  if (sortedTags.length === 0)
+  if (!orderedTags) return null
+  if (orderedTags.length === 0)
     return (
       <p className="text-xs text-muted-foreground italic">No tags yet.</p>
     )
@@ -185,9 +168,9 @@ export function TagBar({ activeTag, horizontal = false }: TagBarProps) {
         onDragEnd={handleDragEnd}
       >
         <HorizontalTagBar
-          sortedTags={sortedTags}
+          tags={orderedTags}
           activeTag={activeTag}
-          canDrag={canDrag}
+          canDrag={isAuthenticated()}
         />
       </DndContext>
     )
@@ -200,12 +183,9 @@ export function TagBar({ activeTag, horizontal = false }: TagBarProps) {
       onDragEnd={handleDragEnd}
     >
       <VerticalTagList
-        sortedTags={sortedTags}
+        tags={orderedTags}
         maxCount={maxCount}
         activeTag={activeTag}
-        sortOrder={sortOrder}
-        onCycleSort={cycleSortOrder}
-        canDrag={canDrag}
       />
     </DndContext>
   )
@@ -236,7 +216,7 @@ function TagPill({
           {...attributes}
           {...listeners}
           type="button"
-          className="cursor-grab active:cursor-grabbing p-0.5 text-muted-foreground/40 hover:text-muted-foreground"
+          className="cursor-grab active:cursor-grabbing p-0.5 text-muted-foreground hover:text-foreground"
           aria-label={`Drag to reorder ${tag.name}`}
         >
           <GripVertical className="h-3 w-3" />
@@ -248,61 +228,48 @@ function TagPill({
         aria-label={`${tag.name}, ${tag.theme_count} ${tag.theme_count === 1 ? "theme" : "themes"}`}
         aria-current={isActive ? "page" : undefined}
         className={cn(
-          "shrink-0 rounded-full px-3 py-1.5 no-underline transition-colors whitespace-nowrap",
+          "inline-flex min-h-11 shrink-0 items-center rounded-full px-3 no-underline transition-colors whitespace-nowrap",
           isActive
             ? "bg-foreground text-background font-medium"
             : "bg-secondary text-muted-foreground hover:text-foreground",
         )}
       >
         {tag.name}
-        <span className="text-[10px] opacity-50 ml-1">{tag.theme_count}</span>
+        <span className="ml-1 text-xs">{tag.theme_count}</span>
       </Link>
     </div>
   )
 }
 
 function HorizontalTagBar({
-  sortedTags,
+  tags,
   activeTag,
   canDrag,
 }: {
-  sortedTags: TagWithCount[]
+  tags: TagWithCount[]
   activeTag?: string
   canDrag: boolean
 }) {
   const [sheetOpen, setSheetOpen] = useState(false)
-
-  const needsTruncation = sortedTags.length > MOBILE_VISIBLE_COUNT
-  const activeIndex = sortedTags.findIndex((t) => t.name === activeTag)
-  const activeInHidden = needsTruncation && activeIndex >= MOBILE_VISIBLE_COUNT
-
-  let mobileTags: TagWithCount[]
-  if (!needsTruncation) {
-    mobileTags = sortedTags
-  } else if (activeInHidden) {
-    mobileTags = [
-      ...sortedTags.slice(0, MOBILE_VISIBLE_COUNT - 1),
-      sortedTags[activeIndex],
-    ]
-  } else {
-    mobileTags = sortedTags.slice(0, MOBILE_VISIBLE_COUNT)
-  }
-
-  const hiddenCount = sortedTags.length - mobileTags.length
+  const subjects = subjectTags(tags, activeTag)
 
   return (
     <>
       <SortableContext
-        items={mobileTags.map((t) => t.id)}
+        items={subjects.map((t) => t.id)}
         strategy={horizontalListSortingStrategy}
       >
-        <nav className="flex gap-2 overflow-x-auto pb-2 scrollbar-none text-sm">
+        <nav
+          aria-label="Tags"
+          className="-mx-1 flex gap-2 overflow-x-auto p-1 scrollbar-none text-sm"
+        >
           <Link
             to="/"
             search={(prev: StreamSearch) => ({ q: prev.q })}
+            activeOptions={{ exact: true }}
             aria-current={!activeTag ? "page" : undefined}
             className={cn(
-              "shrink-0 rounded-full px-3 py-1.5 no-underline transition-colors whitespace-nowrap",
+              "inline-flex min-h-11 shrink-0 items-center rounded-full px-3 no-underline transition-colors whitespace-nowrap",
               !activeTag
                 ? "bg-foreground text-background font-medium"
                 : "bg-secondary text-muted-foreground hover:text-foreground",
@@ -310,7 +277,7 @@ function HorizontalTagBar({
           >
             All
           </Link>
-          {mobileTags.map((tag) => (
+          {subjects.map((tag) => (
             <TagPill
               key={tag.id}
               tag={tag}
@@ -318,25 +285,23 @@ function HorizontalTagBar({
               canDrag={canDrag}
             />
           ))}
-          {hiddenCount > 0 && (
+          {tags.length > subjects.length && (
             <button
               type="button"
               onClick={() => setSheetOpen(true)}
-              className="shrink-0 rounded-full px-3 py-1.5 text-sm whitespace-nowrap bg-secondary text-muted-foreground hover:text-foreground transition-colors border border-dashed border-border cursor-pointer"
+              className="min-h-11 shrink-0 rounded-full px-3 text-sm whitespace-nowrap bg-secondary text-muted-foreground hover:text-foreground transition-colors border border-dashed border-border cursor-pointer"
             >
-              +{hiddenCount} more
+              All {tags.length} tags
             </button>
           )}
         </nav>
       </SortableContext>
-      {needsTruncation && (
-        <TagSheet
-          open={sheetOpen}
-          onOpenChange={setSheetOpen}
-          sortedTags={sortedTags}
-          activeTag={activeTag}
-        />
-      )}
+      <TagSheet
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+        tags={tags}
+        activeTag={activeTag}
+      />
     </>
   )
 }
@@ -372,7 +337,7 @@ function SortableTagLink({
           {...attributes}
           {...listeners}
           type="button"
-          className="cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-100 text-muted-foreground/40 hover:text-muted-foreground transition-opacity shrink-0"
+          className="cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-muted-foreground hover:text-foreground transition-opacity shrink-0"
           aria-label={`Drag to reorder ${tag.name}`}
         >
           <GripVertical className="h-3 w-3" />
@@ -384,12 +349,13 @@ function SortableTagLink({
         aria-label={`${tag.name}, ${tag.theme_count} ${tag.theme_count === 1 ? "theme" : "themes"}`}
         aria-current={isActive ? "page" : undefined}
         className={cn(
-          "flex items-center justify-between py-0.5 no-underline hover:text-foreground transition-colors flex-1 min-w-0",
-          isActive ? "text-foreground font-medium" : USAGE_TIER_CLASSES[tier],
+          "flex items-center justify-between rounded-sm px-2 py-0.5 no-underline hover:text-foreground transition-colors flex-1 min-w-0",
+          isActive
+            ? "bg-secondary text-foreground font-semibold" : USAGE_TIER_CLASSES[tier],
         )}
       >
         <span className="truncate">{tag.name}</span>
-        <span className="text-xs text-muted-foreground/50 ml-2 shrink-0 tabular-nums">
+        <span className="text-xs text-muted-foreground ml-2 shrink-0 tabular-nums">
           {tag.theme_count}
         </span>
       </Link>
@@ -397,140 +363,80 @@ function SortableTagLink({
   )
 }
 
-function ToggleButton({
-  onClick,
-  children,
-}: {
-  onClick: () => void
-  children: React.ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="block w-full text-left text-xs text-muted-foreground/50 hover:text-muted-foreground border-t border-border mt-2 pt-2 cursor-pointer transition-colors"
-    >
-      {children}
-    </button>
-  )
-}
-
-const NEXT_SORT_LABEL: Record<TagSortOrder, string> = {
-  custom: "# usage",  // custom → usage
-  usage: "A→Z",       // usage → alpha
-  alpha: "↕ custom",  // alpha → custom
-}
-
-const NEXT_SORT_TITLE: Record<TagSortOrder, string> = {
-  custom: "Switch to by usage",
-  usage: "Switch to alphabetical",
-  alpha: "Switch to custom order",
-}
-
-function SortToggle({
-  sortOrder,
-  onCycle,
-}: {
-  sortOrder: TagSortOrder
-  onCycle: () => void
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onCycle}
-      className="text-[11px] text-muted-foreground/50 hover:text-muted-foreground cursor-pointer transition-colors"
-      title={NEXT_SORT_TITLE[sortOrder]}
-    >
-      {NEXT_SORT_LABEL[sortOrder]}
-    </button>
-  )
-}
-
 function VerticalTagList({
-  sortedTags,
+  tags,
   maxCount,
   activeTag,
-  sortOrder,
-  onCycleSort,
-  canDrag,
 }: {
-  sortedTags: TagWithCount[]
+  tags: TagWithCount[]
   maxCount: number
   activeTag?: string
-  sortOrder: TagSortOrder
-  onCycleSort: () => void
-  canDrag: boolean
 }) {
   const [expanded, setExpanded] = useState(false)
   const [filter, setFilter] = useState("")
+  const [sort, setSort] = useState<TagSort>(getStoredSort)
 
-  const hasOverflow = sortedTags.length > VISIBLE_COUNT
-  const showFilter = sortedTags.length > 50
-  const activeInOverflow =
-    hasOverflow &&
-    sortedTags.findIndex((t) => t.name === activeTag) >= VISIBLE_COUNT
-  const showAll = expanded || activeInOverflow
-
-  const filteredTags = filter
-    ? sortedTags.filter((t) => t.name.startsWith(filter.toLowerCase()))
-    : null
-
-  let visibleTags: TagWithCount[]
-  if (filteredTags) {
-    visibleTags = filteredTags
-  } else if (hasOverflow && !showAll) {
-    visibleTags = sortedTags.slice(0, VISIBLE_COUNT)
-  } else {
-    visibleTags = sortedTags
-  }
-
-  const hiddenCount = filteredTags ? 0 : sortedTags.length - visibleTags.length
+  const visibleTags = expanded
+    ? matchingTags(sortTags(tags, sort), filter)
+    : subjectTags(tags, activeTag)
+  const canDrag = isAuthenticated() && (!expanded || sort === "custom")
 
   return (
-    <nav className="text-sm max-h-[calc(100vh-4rem)] overflow-y-auto scrollbar-none">
-      {showFilter && (
-        <Input
-          placeholder="Filter tags…"
-          className="h-7 text-xs mb-2"
-          value={filter}
-          onChange={(e) => {
-            setFilter(e.target.value)
-            setExpanded(false)
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              setFilter("")
-              ;(e.target as HTMLInputElement).blur()
-            }
-          }}
-        />
-      )}
-      <div className="flex items-center justify-between mb-2">
-        <Link
-          to="/"
-          search={(prev: StreamSearch) => ({ q: prev.q })}
-          aria-current={!activeTag ? "page" : undefined}
-          className={cn(
-            "block py-0.5 no-underline hover:text-foreground transition-colors",
-            !activeTag
-              ? "text-foreground font-medium"
-              : "text-muted-foreground",
-          )}
-        >
-          All
-        </Link>
-        <SortToggle sortOrder={sortOrder} onCycle={onCycleSort} />
-      </div>
-      {expanded && hasOverflow && !filteredTags && (
-        <ToggleButton onClick={() => setExpanded(false)}>
-          − fewer tags
-        </ToggleButton>
+    <nav aria-label="Tags" className="-mx-2 text-sm">
+      <Link
+        to="/"
+        search={(prev: StreamSearch) => ({ q: prev.q })}
+        activeOptions={{ exact: true }}
+        aria-current={!activeTag ? "page" : undefined}
+        className={cn(
+          "mb-1 block rounded-sm px-2 py-0.5 no-underline hover:text-foreground transition-colors",
+          !activeTag
+            ? "bg-secondary text-foreground font-semibold"
+            : "text-muted-foreground",
+        )}
+      >
+        All
+      </Link>
+      {expanded && (
+        <div className="space-y-2 px-2 py-2">
+          <Input
+            placeholder="Filter tags…"
+            aria-label="Filter tags"
+            className="h-8 text-xs"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setFilter("")
+            }}
+          />
+          <select
+            aria-label="Sort tags"
+            value={sort}
+            onChange={(e) => {
+              const next = e.target.value as TagSort
+              setSort(next)
+              storeSort(next)
+            }}
+            className="h-8 w-full rounded-md border bg-background px-2 text-xs"
+          >
+            {availableSorts().map((s) => (
+              <option key={s} value={s}>
+                {SORT_LABELS[s]}
+              </option>
+            ))}
+          </select>
+        </div>
       )}
       <SortableContext
         items={visibleTags.map((t) => t.id)}
         strategy={verticalListSortingStrategy}
       >
-        <div className="space-y-1 border-t border-border pt-2">
+        <div
+          className={cn(
+            "space-y-1 py-1",
+            expanded && "max-h-[50vh] overflow-y-auto px-1 [scrollbar-width:thin]",
+          )}
+        >
           {visibleTags.map((tag) => (
             <SortableTagLink
               key={tag.id}
@@ -540,26 +446,26 @@ function VerticalTagList({
               canDrag={canDrag}
             />
           ))}
-
-          {hiddenCount > 0 && (
-            <ToggleButton onClick={() => setExpanded(true)}>
-              + {hiddenCount} more tags
-            </ToggleButton>
-          )}
-
-          {expanded && hasOverflow && !filteredTags && (
-            <ToggleButton onClick={() => setExpanded(false)}>
-              − fewer tags
-            </ToggleButton>
-          )}
-
-          {filteredTags && filteredTags.length === 0 && (
-            <p className="text-xs text-muted-foreground italic py-1">
+          {visibleTags.length === 0 && (
+            <p className="text-xs text-muted-foreground italic px-2 py-1">
               No matching tags.
             </p>
           )}
         </div>
       </SortableContext>
+      {tags.length > SUBJECT_COUNT && (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => {
+            setExpanded(!expanded)
+            setFilter("")
+          }}
+          className="mt-1 block w-full cursor-pointer rounded-sm px-2 py-1 text-left text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground"
+        >
+          {expanded ? "Fewer tags" : `All ${tags.length} tags`}
+        </button>
+      )}
     </nav>
   )
 }

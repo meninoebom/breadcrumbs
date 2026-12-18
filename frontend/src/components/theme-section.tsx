@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { Link2 } from "lucide-react"
 import Markdown from "react-markdown"
+import { LoadError } from "@/components/load-error"
 import { fetchBreadcrumbs } from "@/lib/api"
 import { useScrollReveal } from "@/hooks/use-scroll-reveal"
 import { buildTree, type BreadcrumbNode } from "@/lib/tree"
@@ -20,6 +21,8 @@ export function ThemeSection({ theme, variant = "feed", animate = true }: ThemeS
     data: breadcrumbs,
     isLoading,
     error,
+    refetch,
+    isFetching,
   } = useQuery({
     queryKey: ["themes", theme.id, "breadcrumbs"],
     queryFn: () => fetchBreadcrumbs(theme.id),
@@ -39,10 +42,13 @@ export function ThemeSection({ theme, variant = "feed", animate = true }: ThemeS
           <Link
             to="/themes/$themeId"
             params={{ themeId: String(theme.id) }}
+            state={{ fromFeed: true }}
             aria-label="Theme permalink"
-            className="absolute top-0 right-0 z-10 p-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity"
+            className="absolute top-0 right-0 z-10 flex size-11 items-center justify-center text-muted-foreground transition-opacity hover:text-foreground md:size-9 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
           >
-            <Link2 className="size-3.5 text-muted-foreground/50 hover:text-foreground" />
+            <span className="rounded-md bg-background/90 p-1.5">
+              <Link2 className="size-3.5" />
+            </span>
           </Link>
         )}
         {theme.image_url && (
@@ -64,10 +70,12 @@ export function ThemeSection({ theme, variant = "feed", animate = true }: ThemeS
 
       {isLoading && <BreadcrumbSkeleton />}
 
-      {error && (
-        <p className="text-sm text-destructive">
-          Failed to load breadcrumbs: {error.message}
-        </p>
+      {error && !breadcrumbs && (
+        <LoadError
+          message="Couldn't load the rest of this theme."
+          onRetry={refetch}
+          retrying={isFetching}
+        />
       )}
 
       {tree.length > 0 && (
@@ -79,13 +87,13 @@ export function ThemeSection({ theme, variant = "feed", animate = true }: ThemeS
       )}
 
       {theme.tags.length > 0 && (
-        <div className="flex flex-wrap gap-x-1 gap-y-1 pt-1">
+        <div className="flex flex-wrap gap-x-1 md:gap-y-1 md:pt-1">
           {theme.tags.map((tag) => (
             <Link
               key={tag.id}
               to="/"
               search={{ tag: tag.name }}
-              className="text-xs text-muted-foreground/70 hover:text-foreground no-underline transition-colors py-1 px-1.5"
+              className="inline-flex min-h-11 items-center px-1.5 text-xs text-muted-foreground hover:text-foreground no-underline transition-colors md:min-h-6"
             >
               #{tag.name}
             </Link>

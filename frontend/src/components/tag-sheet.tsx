@@ -7,6 +7,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { matchingTags, sortTags } from "@/lib/tags"
 import type { StreamSearch, TagWithCount } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
@@ -16,35 +17,31 @@ const SEARCH_THRESHOLD = 40
 interface TagSheetProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  sortedTags: TagWithCount[]
+  tags: TagWithCount[]
   activeTag?: string
 }
 
 export function TagSheet({
   open,
   onOpenChange,
-  sortedTags,
+  tags,
   activeTag,
 }: TagSheetProps) {
   const [filter, setFilter] = useState("")
 
-  const showSearch = sortedTags.length >= SEARCH_THRESHOLD
+  const showSearch = tags.length >= SEARCH_THRESHOLD
 
   const popularTags = useMemo(
-    () => sortedTags.slice(0, POPULAR_COUNT),
-    [sortedTags],
+    () => sortTags(tags, "usage").slice(0, POPULAR_COUNT),
+    [tags],
   )
 
   const alphabeticalTags = useMemo(
-    () => [...sortedTags].sort((a, b) => a.name.localeCompare(b.name)),
-    [sortedTags],
+    () => sortTags(tags, "alpha"),
+    [tags],
   )
 
-  const filteredTags = filter
-    ? alphabeticalTags.filter((t) =>
-        t.name.includes(filter.toLowerCase()),
-      )
-    : null
+  const filteredTags = filter ? matchingTags(alphabeticalTags, filter) : null
 
   function handleOpenChange(next: boolean) {
     onOpenChange(next)
@@ -58,7 +55,7 @@ export function TagSheet({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
-        className="fixed bottom-0 left-0 top-auto translate-x-0 translate-y-0 w-full max-w-full rounded-t-xl rounded-b-none max-h-[70vh] flex flex-col sm:max-w-full"
+        className="fixed bottom-0 left-0 top-auto translate-x-0 translate-y-0 w-full max-w-full rounded-t-xl rounded-b-none max-h-[70vh] flex flex-col sm:max-w-full [&>[data-slot=dialog-close]]:top-2 [&>[data-slot=dialog-close]]:right-2 [&>[data-slot=dialog-close]]:flex [&>[data-slot=dialog-close]]:size-11 [&>[data-slot=dialog-close]]:items-center [&>[data-slot=dialog-close]]:justify-center"
       >
         <DialogHeader>
           <DialogTitle className="text-base">Browse Tags</DialogTitle>
@@ -67,7 +64,8 @@ export function TagSheet({
         {showSearch && (
           <Input
             placeholder="Search tags…"
-            className="h-8 text-sm"
+            aria-label="Search tags"
+            className="h-11 shrink-0"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             onKeyDown={(e) => {
@@ -145,7 +143,7 @@ function BrowseTagSections({
   return (
     <>
       <section className="py-2">
-        <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground/60 mb-2">
+        <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-2">
           Popular
         </h3>
         <div className="space-y-1">
@@ -164,7 +162,7 @@ function BrowseTagSections({
       <div className="border-t border-border my-2" />
 
       <section className="py-2">
-        <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground/60 mb-2">
+        <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-2">
           All
         </h3>
         <div className="space-y-1">
@@ -201,7 +199,7 @@ function SheetTagRow({
       onClick={onClick}
       aria-current={isActive ? "page" : undefined}
       className={cn(
-        "flex items-center justify-between py-1.5 px-2 rounded-md no-underline transition-colors text-sm",
+        "flex min-h-11 items-center justify-between px-2 rounded-md no-underline transition-colors text-sm",
         isActive
           ? "bg-foreground text-background font-medium"
           : "text-foreground hover:bg-secondary",
@@ -209,7 +207,12 @@ function SheetTagRow({
     >
       <span className="truncate">{tag.name}</span>
       {showCount && (
-        <span className="text-xs text-muted-foreground ml-2 shrink-0">
+        <span
+          className={cn(
+            "text-xs ml-2 shrink-0",
+            !isActive && "text-muted-foreground",
+          )}
+        >
           {tag.theme_count}
         </span>
       )}
