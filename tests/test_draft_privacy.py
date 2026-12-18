@@ -138,3 +138,21 @@ def test_month_cards_only_carry_published_digests(
     [month] = client_no_auth.get("/api/months").json()
 
     assert (month["monthly_digest"] is not None) == shown
+
+
+def test_draft_digest_is_only_readable_by_the_admin(
+    client_no_auth, session, admin_headers
+):
+    digest = Digest(
+        title="This week",
+        summary_md="Unreviewed summary",
+        period_start=date(2025, 1, 6),
+        period_end=date(2025, 1, 12),
+        status=DigestStatus.draft,
+    )
+    session.add(digest)
+    session.flush()
+    path = f"/api/digests/{digest.id}"
+
+    assert client_no_auth.get(path).status_code == 404
+    assert client_no_auth.get(path, headers=admin_headers).status_code == 200

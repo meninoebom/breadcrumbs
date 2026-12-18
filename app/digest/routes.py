@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, EmailStr
 from sqlmodel import Session, col, select
 
-from app.auth import require_admin
+from app.auth import is_admin, require_admin
 from app.db import get_session
 from app.models import (
     Digest,
@@ -76,11 +76,11 @@ def list_digests(
 def get_digest(
     digest_id: int,
     session: Session = Depends(get_session),
+    admin: bool = Depends(is_admin),
 ):
     digest = session.get(Digest, digest_id)
-    if not digest:
+    if not digest or (digest.status == DigestStatus.draft and not admin):
         raise HTTPException(status_code=404, detail="Digest not found")
-    # Allow viewing drafts only if they exist (admin can share links)
     return digest
 
 
