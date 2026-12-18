@@ -18,7 +18,7 @@ from sqlmodel import Session, SQLModel, col, func, or_, select
 
 import anthropic as anthropic_lib
 
-from app.auth import create_access_token, require_admin, verify_admin_password
+from app.auth import create_access_token, is_admin, require_admin, verify_admin_password
 from app.db import get_session
 from app.feed import months_to_collapse
 from app.tag_suggester import suggest_tags
@@ -189,6 +189,13 @@ def create_theme(
     return theme
 
 
+def _get_readable_theme(session: Session, theme_id: int, admin: bool) -> Theme:
+    theme = session.get(Theme, theme_id)
+    if not theme or not (admin or theme.visibility == Visibility.published):
+        raise HTTPException(status_code=404, detail="Theme not found")
+    return theme
+
+
 def _parse_month(month: str) -> tuple[date, date]:
     """Return (start, next_month_start) for a YYYY-MM string."""
     try:
@@ -213,8 +220,12 @@ def list_themes(
     month: Optional[str] = None,
     limit: int = Query(default=20, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
+    admin: bool = Depends(is_admin),
 ):
     statement = select(Theme)
+
+    if not admin:
+        statement = statement.where(Theme.visibility == Visibility.published)
 
     if visibility:
         statement = statement.where(Theme.visibility == visibility)
@@ -313,11 +324,9 @@ def list_months(session: Session = Depends(get_session)):
 def get_theme(
     theme_id: int,
     session: Session = Depends(get_session),
+    admin: bool = Depends(is_admin),
 ):
-    theme = session.get(Theme, theme_id)
-    if not theme:
-        raise HTTPException(status_code=404, detail="Theme not found")
-    return theme
+    return _get_readable_theme(session, theme_id, admin)
 
 
 @router.put("/themes/{theme_id}", response_model=ThemePublic)
@@ -531,10 +540,9 @@ def create_breadcrumb(
 def list_breadcrumbs(
     theme_id: int,
     session: Session = Depends(get_session),
+    admin: bool = Depends(is_admin),
 ):
-    theme = session.get(Theme, theme_id)
-    if not theme:
-        raise HTTPException(status_code=404, detail="Theme not found")
+    _get_readable_theme(session, theme_id, admin)
 
     statement = (
         select(Breadcrumb)
@@ -606,13 +614,14 @@ def list_tags(session: Session = Depends(get_session)):
 def get_themes_by_tag(
     tag_name: str,
     session: Session = Depends(get_session),
+    admin: bool = Depends(is_admin),
 ):
     tag = session.exec(
         select(Tag).where(func.lower(Tag.name) == tag_name.lower())
     ).first()
     if not tag:
         raise HTTPException(status_code=404, detail="Tag not found")
-    return tag.themes
+    return [t for t in tag.themes if admin or t.visibility == Visibility.published]
 
 
 class TagReorderRequest(SQLModel, table=False):

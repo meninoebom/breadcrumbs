@@ -29,10 +29,14 @@ export interface ThemeSearchParams {
   offset?: number
 }
 
-async function apiFetch<T>(url: string, label: string, headers?: Record<string, string>): Promise<T> {
+async function apiFetch<T>(url: string, label: string): Promise<T> {
+  const token = getToken()
   let res: Response
   try {
-    res = await fetch(url, headers ? { headers } : undefined)
+    res = await fetch(
+      url,
+      token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
+    )
   } catch (err) {
     throw new Error(
       "Cannot reach the API. Is the backend running? (uv run dev)",
@@ -259,8 +263,7 @@ export function fetchDigest(digestId: number): Promise<DigestPublic> {
 }
 
 export function fetchAllDigests(): Promise<DigestPublic[]> {
-  const token = getToken()
-  return apiFetch("/api/digests/admin", "digests (admin)", token ? { Authorization: `Bearer ${token}` } : undefined)
+  return apiFetch("/api/digests/admin", "digests (admin)")
 }
 
 export function generateDigest(digestType: DigestType = "weekly"): Promise<DigestPublic> {
