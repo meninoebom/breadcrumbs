@@ -52,6 +52,9 @@ ethnicity, age, gender, build, distinguishing features — chosen to fit the the
 Don't default to one prototype (white, male, young, thin); across themes the \
 rendered range should feel like the world. Vary skin tones, ages, gender \
 presentations, and body types naturally, as the theme allows.
+- Keep hands out of the focus. Favor faces, wide views, people seen from behind or at \
+a distance, places, and objects over people manipulating things. Never mention hands, \
+fingers, or gestures in the scene; the image generator draws whatever is named.
 - Do NOT repeat the theme's phrasing verbatim. Interpret, don't echo.
 - Do NOT use meta-language ("a painting showing X", "an image of Y"). Just the scene.
 - Do NOT include any style or medium notes — those are added downstream.

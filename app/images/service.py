@@ -76,9 +76,7 @@ STYLE_SUFFIX = (
     "tone balanced between gravity and play. "
     "Render any human figure exactly as the scene describes; do not default to a "
     "white or male or young or thin figure when the scene calls for someone "
-    "different. "
-    "When hands are visible, they rest calmly at the sides, are folded, or hold "
-    "a single object — never reaching, gesturing, or pointing."
+    "different."
 )
 
 
