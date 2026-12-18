@@ -35,6 +35,7 @@ from app.models import (
     BreadcrumbPublic,
     Digest,
     DigestPublic,
+    DigestStatus,
     DigestType,
     MonthSummary,
     Tag,
@@ -298,7 +299,9 @@ def list_months(session: Session = Depends(get_session)):
     # Fetch any monthly digest whose period_start lies in one of the collapsed
     # months in a single query, then index by (year, month).
     monthly_digests = session.exec(
-        select(Digest).where(Digest.digest_type == DigestType.monthly)
+        select(Digest)
+        .where(Digest.digest_type == DigestType.monthly)
+        .where(Digest.status != DigestStatus.draft)
     ).all()
     digest_by_month: dict[tuple[int, int], Digest] = {}
     for digest in monthly_digests:
@@ -596,13 +599,19 @@ def delete_breadcrumb(
 
 
 @router.get("/tags", response_model=list[TagWithCount])
-def list_tags(session: Session = Depends(get_session)):
+def list_tags(
+    session: Session = Depends(get_session),
+    admin: bool = Depends(is_admin),
+):
     statement = (
-        select(Tag, func.count(ThemeTag.theme_id).label("theme_count"))
+        select(Tag, func.count(Theme.id).label("theme_count"))
         .outerjoin(ThemeTag, Tag.id == ThemeTag.tag_id)
+        .outerjoin(Theme, Theme.id == ThemeTag.theme_id)
         .group_by(Tag.id)
         .order_by(nulls_last(Tag.position), Tag.name)
     )
+    if not admin:
+        statement = statement.where(Theme.visibility == Visibility.published)
     results = session.exec(statement).all()
     return [
         TagWithCount(id=tag.id, name=tag.name, theme_count=count)

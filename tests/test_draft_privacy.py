@@ -1,9 +1,19 @@
 """Drafts are visible to the admin and to nobody else."""
 
+from datetime import date, datetime, timezone
+
 import pytest
 
 from app import auth
-from app.models import Breadcrumb, Tag, Theme, Visibility
+from app.models import (
+    Breadcrumb,
+    Digest,
+    DigestStatus,
+    DigestType,
+    Tag,
+    Theme,
+    Visibility,
+)
 
 
 @pytest.fixture(name="themes")
@@ -76,3 +86,55 @@ def test_bad_token_is_rejected_instead_of_silently_hiding_drafts(
         "/api/themes", headers={"Authorization": "Bearer expired"}
     )
     assert response.status_code == 401
+
+
+def test_tags_used_only_by_drafts_are_hidden_from_the_public(
+    client_no_auth, session, themes, admin_headers
+):
+    session.add(
+        Theme(
+            body_md="Another draft",
+            visibility=Visibility.draft,
+            tags=[Tag(name="secret-tag")],
+        )
+    )
+    session.flush()
+
+    public = {t["name"]: t["theme_count"] for t in client_no_auth.get("/api/tags").json()}
+    admin = {
+        t["name"]: t["theme_count"]
+        for t in client_no_auth.get("/api/tags", headers=admin_headers).json()
+    }
+
+    assert public == {"ai": 1}
+    assert admin == {"ai": 2, "secret-tag": 1}
+
+
+@pytest.mark.parametrize(
+    "status, shown", [(DigestStatus.draft, False), (DigestStatus.published, True)]
+)
+def test_month_cards_only_carry_published_digests(
+    client_no_auth, session, status, shown
+):
+    session.add(
+        Theme(
+            body_md="Old thought",
+            visibility=Visibility.published,
+            created_at=datetime(2025, 1, 15, tzinfo=timezone.utc),
+        )
+    )
+    session.add(
+        Digest(
+            title="January",
+            summary_md="Unreviewed summary",
+            digest_type=DigestType.monthly,
+            period_start=date(2025, 1, 1),
+            period_end=date(2025, 1, 31),
+            status=status,
+        )
+    )
+    session.flush()
+
+    [month] = client_no_auth.get("/api/months").json()
+
+    assert (month["monthly_digest"] is not None) == shown
