@@ -70,7 +70,7 @@ Flux prompts want **natural-language prose, not comma-tag soup**. Describe the s
 The commit endpoint accepts a source URL from the client and fetches it server-side — a classic SSRF hazard if unguarded. The `R2ImageStore` applies:
 
 1. **HTTPS only** (no `http://` or `file://`)
-2. **Host allowlist**: `replicate.delivery` and `pbxt.replicate.delivery` (plus any subdomain)
+2. **Host allowlist**: `replicate.delivery` and `pbxt.replicate.delivery` (plus any subdomain), and Replicate's output bucket `ai-gateway-outputs.0d37909e38d3e99c29fa2cd343ac421a.r2.cloudflarestorage.com`. Never widen this to `r2.cloudflarestorage.com`: anyone can create a bucket there
 3. **No redirect following** (`follow_redirects=False`) — stops allowlisted hosts from 302'ing to internal IPs
 4. **Content-type allowlist**: `image/webp`, `image/png`, `image/jpeg` only
 5. **Magic-byte validation** on the downloaded payload — HTML error pages or JSON responses are rejected even if the content-type header lies

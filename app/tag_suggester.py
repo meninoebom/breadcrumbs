@@ -44,9 +44,13 @@ def suggest_tags(theme_body: str, existing_tag_names: list[str]) -> list[str]:
     )
 
     raw_text = response.content[0].text
-    data = json.loads(raw_text)
+    data = json.loads(_strip_code_fence(raw_text))
     raw_tags = data.get("tags", [])
     return [_normalize(t) for t in raw_tags if t]
+
+
+def _strip_code_fence(text: str) -> str:
+    return re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip())
 
 
 def _normalize(name: str) -> str:
