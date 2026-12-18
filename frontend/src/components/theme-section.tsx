@@ -22,7 +22,6 @@ export function ThemeSection({ theme, variant = "feed", animate = true }: ThemeS
     isLoading,
     error,
     refetch,
-    isFetching,
   } = useQuery({
     queryKey: ["themes", theme.id, "breadcrumbs"],
     queryFn: () => fetchBreadcrumbs(theme.id),
@@ -62,6 +61,7 @@ export function ThemeSection({ theme, variant = "feed", animate = true }: ThemeS
           className={cn(
             "prose prose-sm max-w-none",
             theme.image_url && "mt-3",
+            isFeed && !theme.image_url && "pr-11 md:pr-9",
           )}
         >
           <Markdown>{theme.body_md}</Markdown>
@@ -74,7 +74,6 @@ export function ThemeSection({ theme, variant = "feed", animate = true }: ThemeS
         <LoadError
           message="Couldn't load the rest of this theme."
           onRetry={refetch}
-          retrying={isFetching}
         />
       )}
 

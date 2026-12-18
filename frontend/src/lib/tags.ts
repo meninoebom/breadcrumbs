@@ -4,6 +4,11 @@ export const SUBJECT_COUNT = 8
 
 export type TagSort = "custom" | "alpha" | "usage"
 
+/** A tag pinned only because it is active has no slot of its own to drag to or from. */
+export function isSubject(tags: TagWithCount[], tag: TagWithCount): boolean {
+  return tags.indexOf(tag) < SUBJECT_COUNT
+}
+
 /** The short list: the first tags in the writer's own order, with the active tag always present. */
 export function subjectTags(
   tags: TagWithCount[],

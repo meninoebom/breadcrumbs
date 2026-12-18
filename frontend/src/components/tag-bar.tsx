@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import {
@@ -24,6 +24,7 @@ import { fetchTags, reorderTags } from "@/lib/api"
 import { isAuthenticated } from "@/lib/auth"
 import {
   SUBJECT_COUNT,
+  isSubject,
   matchingTags,
   sortTags,
   subjectTags,
@@ -32,8 +33,10 @@ import {
 import type { StreamSearch, TagWithCount } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { Input } from "@/components/ui/input"
+import { LoadError } from "@/components/load-error"
 import { TagSheet } from "@/components/tag-sheet"
 
+const STRIP_EDGE_PX = 48
 const SORT_STORAGE_KEY = "breadcrumbs-tag-sort"
 
 const SORT_LABELS: Record<TagSort, string> = {
@@ -96,7 +99,7 @@ function getUsageTier(count: number, maxCount: number): number {
 export function TagBar({ activeTag, horizontal = false }: TagBarProps) {
   const queryClient = useQueryClient()
 
-  const { data: tags, error } = useQuery({
+  const { data: tags, error, refetch } = useQuery({
     queryKey: ["tags"],
     queryFn: fetchTags,
   })
@@ -145,13 +148,8 @@ export function TagBar({ activeTag, horizontal = false }: TagBarProps) {
       })
   }
 
-  if (error) {
-    console.error("Failed to load tags:", error.message)
-    return (
-      <p className="text-xs text-muted-foreground italic">
-        Could not load tags.
-      </p>
-    )
+  if (error && !tags) {
+    return <LoadError message="Couldn't load the tags." onRetry={refetch} />
   }
 
   if (!orderedTags) return null
@@ -201,7 +199,10 @@ function TagPill({
   canDrag: boolean
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
-    useSortable({ id: tag.id, disabled: !canDrag })
+    useSortable({
+      id: tag.id,
+      disabled: { draggable: !canDrag, droppable: !canDrag },
+    })
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -210,7 +211,12 @@ function TagPill({
   }
 
   return (
-    <div ref={setNodeRef} style={style} className="shrink-0 flex items-center">
+    <div
+      ref={setNodeRef}
+      style={style}
+      data-active={isActive || undefined}
+      className="shrink-0 flex items-center"
+    >
       {canDrag && (
         <button
           {...attributes}
@@ -252,6 +258,20 @@ function HorizontalTagBar({
 }) {
   const [sheetOpen, setSheetOpen] = useState(false)
   const subjects = subjectTags(tags, activeTag)
+  const stripRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    const strip = stripRef.current
+    const active = strip?.querySelector("[data-active]")
+    if (!strip || !active) return
+    const frame = requestAnimationFrame(() => {
+      strip.scrollLeft +=
+        active.getBoundingClientRect().left -
+        strip.getBoundingClientRect().left -
+        STRIP_EDGE_PX
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [activeTag])
 
   return (
     <>
@@ -260,6 +280,7 @@ function HorizontalTagBar({
         strategy={horizontalListSortingStrategy}
       >
         <nav
+          ref={stripRef}
           aria-label="Tags"
           className="-mx-1 flex gap-2 overflow-x-auto p-1 scrollbar-none text-sm"
         >
@@ -282,7 +303,7 @@ function HorizontalTagBar({
               key={tag.id}
               tag={tag}
               isActive={activeTag === tag.name}
-              canDrag={canDrag}
+              canDrag={canDrag && isSubject(tags, tag)}
             />
           ))}
           {tags.length > subjects.length && (
@@ -318,7 +339,10 @@ function SortableTagLink({
   canDrag: boolean
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
-    useSortable({ id: tag.id, disabled: !canDrag })
+    useSortable({
+      id: tag.id,
+      disabled: { draggable: !canDrag, droppable: !canDrag },
+    })
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -443,7 +467,7 @@ function VerticalTagList({
               tag={tag}
               isActive={activeTag === tag.name}
               tier={getUsageTier(tag.theme_count, maxCount)}
-              canDrag={canDrag}
+              canDrag={canDrag && (expanded || isSubject(tags, tag))}
             />
           ))}
           {visibleTags.length === 0 && (

@@ -137,7 +137,6 @@ function ReaderStream() {
           <LoadError
             message="Couldn't load the breadcrumbs."
             onRetry={failedQuery.refetch}
-            retrying={failedQuery.isFetching}
           />
         )}
 

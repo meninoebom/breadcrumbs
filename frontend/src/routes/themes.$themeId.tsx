@@ -14,7 +14,7 @@ function ThemePermalink() {
   const id = Number(themeId)
   const isValidId = Number.isInteger(id) && id > 0
 
-  const { data: theme, isLoading, error, refetch, isFetching } = useQuery({
+  const { data: theme, isLoading, error, refetch } = useQuery({
     queryKey: ["themes", id],
     queryFn: () => fetchTheme(id),
     enabled: isValidId,
@@ -22,9 +22,12 @@ function ThemePermalink() {
 
   if (isLoading) {
     return (
-      <div className="max-w-2xl mx-auto animate-pulse space-y-3">
-        <div className="h-4 bg-muted rounded w-full" />
-        <div className="h-4 bg-muted rounded w-3/4" />
+      <div className="max-w-2xl mx-auto space-y-6">
+        <BackLink />
+        <div className="animate-pulse space-y-3">
+          <div className="h-4 bg-muted rounded w-full" />
+          <div className="h-4 bg-muted rounded w-3/4" />
+        </div>
       </div>
     )
   }
@@ -48,7 +51,6 @@ function ThemePermalink() {
         <LoadError
           message="Couldn't load this theme."
           onRetry={refetch}
-          retrying={isFetching}
         />
       </div>
     )
