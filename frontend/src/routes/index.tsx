@@ -1,18 +1,15 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import { useQuery } from "@tanstack/react-query"
 import { X } from "lucide-react"
-import { ThemeSection } from "@/components/theme-section"
-import { TagBar } from "@/components/tag-bar"
+import { FeedItems } from "@/components/feed-items"
+import { ReaderLayout } from "@/components/reader-layout"
 import { StreamSkeleton } from "@/components/stream-skeleton"
-import { WeeklySummary } from "@/components/weekly-summary"
 import { CollapsedMonthCard } from "@/components/collapsed-month-card"
-import { DigestNav } from "@/components/digest-nav"
 import { EmptyResults } from "@/components/empty-results"
 import { LoadError } from "@/components/load-error"
 import { fetchDigests, fetchMonths, fetchThemes } from "@/lib/api"
-import { buildFeed } from "@/lib/feed"
+import { buildFeed, collapsedMonthOf } from "@/lib/feed"
 import type { MonthSummary, StreamSearch } from "@/lib/types"
-import { formatDateHeading } from "@/lib/utils"
 
 const EXPANDED_WINDOW_DAYS = 31
 
@@ -91,7 +88,7 @@ function ReaderStream() {
   const collapsedMonthKeys = new Set(
     (months ?? []).map((m) => monthKey(m)),
   )
-  const feed = buildFeed(themes ?? [], digests ?? [], collapsedMonthKeys)
+  const feed = themes ? buildFeed(themes, digests ?? [], collapsedMonthKeys) : []
 
   const toggleMonth = (key: string) => {
     const next = new Set(openKeys)
@@ -109,26 +106,8 @@ function ReaderStream() {
   }
 
   return (
-    <div className="flex flex-col md:flex-row gap-6 md:gap-10">
-      <div className="md:hidden sticky top-0 z-10 bg-background pt-2 pb-1">
-        <TagBar activeTag={tag} horizontal />
-      </div>
-
-      <aside className="hidden md:block w-40 shrink-0 sticky top-8 self-start space-y-6">
-        <div>
-          <h2 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-3">
-            Tags
-          </h2>
-          <TagBar activeTag={tag} />
-        </div>
-        <DigestNav digests={digests ?? []} />
-      </aside>
-
-      <div
-        id="feed"
-        tabIndex={-1}
-        className="flex-1 min-w-0 space-y-6 outline-none"
-      >
+    <ReaderLayout activeTag={tag}>
+      <div className="space-y-14 md:space-y-22">
         {isFiltered && <ActiveFilters tag={tag} q={q} />}
 
         {!themes && !failedQuery && <StreamSkeleton />}
@@ -150,36 +129,19 @@ function ReaderStream() {
 
         {themes && themes.length === 0 && isFiltered && <EmptyResults />}
 
-        {feed.length > 0 && (
-          <div className="space-y-10">
-            {feed.map((item) =>
-              item.kind === "date-group" ? (
-                <section key={item.key}>
-                  <h2 className="text-xl font-semibold tracking-tight mb-6">
-                    {formatDateHeading(item.themes[0].created_at)}
-                  </h2>
-                  <div className="space-y-8 pl-4 border-l-2 border-border">
-                    {item.themes.map((theme) => (
-                      <ThemeSection key={theme.id} theme={theme} />
-                    ))}
-                  </div>
-                </section>
-              ) : (
-                <WeeklySummary key={item.key} digest={item.digest} />
-              ),
-            )}
-          </div>
-        )}
+        <FeedItems items={feed} />
 
         {!isFiltered && months && months.length > 0 && (
-          <div className="space-y-4 pt-4">
+          <div className="border-b">
             {months.map((m) => {
               const key = monthKey(m)
               return (
                 <CollapsedMonthCard
                   key={key}
                   month={m}
-                  digests={digests ?? []}
+                  digests={(digests ?? []).filter(
+                    (d) => collapsedMonthOf(d, collapsedMonthKeys) === key,
+                  )}
                   isOpen={openKeys.has(key)}
                   onToggle={() => toggleMonth(key)}
                 />
@@ -188,7 +150,7 @@ function ReaderStream() {
           </div>
         )}
       </div>
-    </div>
+    </ReaderLayout>
   )
 }
 

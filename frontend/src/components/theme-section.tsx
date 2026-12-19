@@ -1,22 +1,36 @@
 import { useMemo } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { Link2 } from "lucide-react"
 import Markdown from "react-markdown"
 import { LoadError } from "@/components/load-error"
 import { fetchBreadcrumbs } from "@/lib/api"
-import { useScrollReveal } from "@/hooks/use-scroll-reveal"
+import { openingLength, splitOpening, type OpeningLength } from "@/lib/opening"
 import { buildTree, type BreadcrumbNode } from "@/lib/tree"
 import type { ThemePublic } from "@/lib/types"
-import { cn } from "@/lib/utils"
+import { cn, formatDateHeading } from "@/lib/utils"
+
+const FEED_SIZE: Record<OpeningLength, string> = {
+  short: "text-3xl md:text-[2.75rem]",
+  medium: "text-[1.625rem] md:text-4xl",
+  long: "text-[1.4375rem] md:text-3xl",
+  extended: "text-xl md:text-2xl",
+}
+
+const PERMALINK_SIZE: Record<OpeningLength, string> = {
+  short: "text-3xl md:text-[3.125rem]",
+  medium: "text-[1.625rem] md:text-[2.625rem]",
+  long: "text-[1.4375rem] md:text-4xl",
+  extended: "text-xl md:text-3xl",
+}
+
+const INLINE_ELEMENTS = ["a", "br", "code", "del", "em", "img", "strong"]
 
 interface ThemeSectionProps {
   theme: ThemePublic
   variant?: "feed" | "permalink"
-  animate?: boolean
 }
 
-export function ThemeSection({ theme, variant = "feed", animate = true }: ThemeSectionProps) {
+export function ThemeSection({ theme, variant = "feed" }: ThemeSectionProps) {
   const {
     data: breadcrumbs,
     isLoading,
@@ -32,41 +46,64 @@ export function ThemeSection({ theme, variant = "feed", animate = true }: ThemeS
     [breadcrumbs],
   )
 
+  const { opening, rest } = splitOpening(theme.body_md)
   const isFeed = variant === "feed"
+  const Heading = isFeed ? "h2" : "h1"
+  const sizes = isFeed ? FEED_SIZE : PERMALINK_SIZE
+  const date = <time dateTime={theme.created_at}>{formatDateHeading(theme.created_at)}</time>
 
   return (
-    <article id={`theme-${theme.id}`} className="group space-y-3">
-      <div className="relative">
-        {isFeed && (
+    <article id={`theme-${theme.id}`} className="space-y-5 md:space-y-6.5">
+      <div className="md:space-y-2.5">
+        {isFeed ? (
           <Link
             to="/themes/$themeId"
             params={{ themeId: String(theme.id) }}
-            state={{ fromFeed: true }}
-            aria-label="Theme permalink"
-            className="absolute top-0 right-0 z-10 flex size-11 items-center justify-center text-muted-foreground transition-opacity hover:text-foreground md:size-9 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+            state={{ feedDepth: 1 }}
+            title="Open this theme on its own page"
+            className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground hover:decoration-current md:min-h-0"
           >
-            <span className="rounded-md bg-background/90 p-1.5">
-              <Link2 className="size-3.5" />
-            </span>
+            {date}
           </Link>
+        ) : (
+          <p className="pb-2 text-sm text-muted-foreground md:pb-0">{date}</p>
         )}
-        {theme.image_url && (
-          <img
-            src={theme.image_url}
-            alt=""
-            className="w-full rounded-lg object-cover object-[50%_25%] aspect-[12/5]"
-          />
+        {opening ? (
+          <Heading
+            className={cn(
+              sizes[openingLength(opening)],
+              "font-reading font-semibold leading-[1.2] tracking-[-0.012em] text-pretty wrap-break-word",
+              "[&_a]:underline [&_a]:underline-offset-4 [&_a]:decoration-1 [&_strong]:font-extrabold",
+            )}
+          >
+            <Markdown allowedElements={INLINE_ELEMENTS} unwrapDisallowed>
+              {opening}
+            </Markdown>
+          </Heading>
+        ) : (
+          <Heading className="sr-only">
+            Theme from {formatDateHeading(theme.created_at)}
+          </Heading>
         )}
-        <div
-          className={cn(
-            "prose prose-sm max-w-none",
-            theme.image_url && "mt-3",
-            isFeed && !theme.image_url && "pr-11 md:pr-9",
-          )}
-        >
-          <Markdown>{theme.body_md}</Markdown>
-        </div>
       </div>
+
+      {theme.image_url && (
+        <img
+          src={theme.image_url}
+          alt=""
+          loading="lazy"
+          className={cn(
+            "aspect-[12/5] w-full object-cover object-[50%_25%]",
+            isFeed ? "max-w-110" : "max-w-140",
+          )}
+        />
+      )}
+
+      {rest && (
+        <div className="prose reading max-w-150">
+          <Markdown>{rest}</Markdown>
+        </div>
+      )}
 
       {isLoading && <BreadcrumbSkeleton />}
 
@@ -78,23 +115,23 @@ export function ThemeSection({ theme, variant = "feed", animate = true }: ThemeS
       )}
 
       {tree.length > 0 && (
-        <div className="pl-4">
-          {tree.map((node, i) => (
-            <BreadcrumbTree key={node.id} node={node} depth={0} index={i} animate={animate} />
+        <div className="max-w-150 space-y-4 pl-5 md:space-y-4.5 md:pl-9">
+          {tree.map((node) => (
+            <BreadcrumbTree key={node.id} node={node} depth={0} />
           ))}
         </div>
       )}
 
       {theme.tags.length > 0 && (
-        <div className="flex flex-wrap gap-x-1 md:gap-y-1 md:pt-1">
+        <div className="flex flex-wrap gap-x-4">
           {theme.tags.map((tag) => (
             <Link
               key={tag.id}
               to="/"
               search={{ tag: tag.name }}
-              className="inline-flex min-h-11 items-center px-1.5 text-xs text-muted-foreground hover:text-foreground no-underline transition-colors md:min-h-6"
+              className="inline-flex min-h-11 items-center text-sm text-muted-foreground no-underline hover:text-foreground hover:underline md:min-h-7"
             >
-              #{tag.name}
+              {tag.name}
             </Link>
           ))}
         </div>
@@ -103,40 +140,17 @@ export function ThemeSection({ theme, variant = "feed", animate = true }: ThemeS
   )
 }
 
-const INDENT_PX = [0, 16, 32, 48] as const
+const MAX_INDENT_DEPTH = 3
 
-function BreadcrumbTree({
-  node,
-  depth,
-  index,
-  animate,
-}: {
-  node: BreadcrumbNode
-  depth: number
-  index: number
-  animate: boolean
-}) {
-  const { ref, revealed } = useScrollReveal<HTMLDivElement>()
-  const indent = INDENT_PX[Math.min(depth, 3)]
-  const isRevealed = !animate || revealed
-
+function BreadcrumbTree({ node, depth }: { node: BreadcrumbNode; depth: number }) {
+  const isIndented = depth > 0 && depth <= MAX_INDENT_DEPTH
   return (
-    <div ref={animate ? ref : undefined} style={indent > 0 ? { marginLeft: indent } : undefined}>
-      {depth === 0 && index > 0 && (
-        <div className="flex justify-center py-0.5">
-          <span className="text-muted-foreground/30 text-xs">·</span>
-        </div>
-      )}
-      <div
-        className={cn(!isRevealed && "opacity-0", animate && revealed && "animate-fade-up")}
-        style={animate && revealed ? { animationDelay: `${index * 50}ms` } : undefined}
-      >
-        <div className="prose prose-sm max-w-none">
-          <Markdown>{node.body_md}</Markdown>
-        </div>
+    <div className={cn("space-y-4 md:space-y-4.5", isIndented && "pl-5")}>
+      <div className="prose reading max-w-none">
+        <Markdown>{node.body_md}</Markdown>
       </div>
-      {node.children.map((child, i) => (
-        <BreadcrumbTree key={child.id} node={child} depth={depth + 1} index={i} animate={animate} />
+      {node.children.map((child) => (
+        <BreadcrumbTree key={child.id} node={child} depth={depth + 1} />
       ))}
     </div>
   )

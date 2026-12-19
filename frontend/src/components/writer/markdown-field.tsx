@@ -38,8 +38,8 @@ export function WritePreviewToggle({
 }
 
 /**
- * Renders markdown with the same prose styling as the read view so a preview
- * matches what will actually be saved. Empty bodies show a muted placeholder.
+ * Renders markdown at a compact size for the editor; the public pages set the
+ * same typeface larger. Empty bodies show a muted placeholder.
  */
 export function MarkdownPreview({
   body,

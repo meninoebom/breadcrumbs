@@ -187,18 +187,18 @@ function ReaderNav() {
   const SiteName = onFeed ? "h1" : "div"
 
   return (
-    <div className="mx-auto max-w-5xl flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+    <div className="mx-auto flex max-w-280 flex-col gap-2 md:flex-row md:items-end md:justify-between md:px-12">
       <div>
         <SiteName>
           <Link
             to="/"
             search={{}}
-            className="text-2xl font-bold no-underline text-foreground"
+            className="font-reading text-[1.625rem] leading-tight font-bold no-underline text-foreground md:text-3xl"
           >
             Breadcrumbs
           </Link>
         </SiteName>
-        <p className="text-sm italic text-muted-foreground hidden md:block">
+        <p className="font-reading italic text-muted-foreground">
           Traveler, there is no path. The path is made by walking.
         </p>
       </div>
@@ -208,7 +208,7 @@ function ReaderNav() {
           to="/about"
           className={READER_LINK}
         >
-          About
+          About Brandon
         </Link>
         {isAuthenticated() ? (
           <>
@@ -244,7 +244,7 @@ function RootLayout() {
       <div className="min-h-screen bg-background text-foreground">
         <SkipLink />
         <header
-          className={cn("border-b px-4 md:px-6", isWriterRoute ? "py-3" : "py-4")}
+          className={cn("border-b", isWriterRoute ? "px-4 py-3 md:px-6" : "px-5 py-4 md:px-0 md:py-7")}
         >
           {isWriterRoute ? <WriterNav /> : <ReaderNav />}
         </header>
@@ -258,7 +258,7 @@ function RootLayout() {
           <main
             id="main"
             tabIndex={-1}
-            className="mx-auto max-w-5xl outline-none px-4 py-6 md:px-6 md:py-8"
+            className="mx-auto max-w-280 outline-none px-5 py-6 md:px-12 md:py-14"
           >
             <Outlet />
           </main>

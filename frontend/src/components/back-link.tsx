@@ -3,22 +3,22 @@ import { ArrowLeft } from "lucide-react"
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
-    fromFeed?: boolean
+    feedDepth?: number
   }
 }
 
 export function BackLink() {
   const router = useRouter()
-  const fromFeed = useRouterState({ select: (s) => s.location.state.fromFeed })
+  const feedDepth = useRouterState({ select: (s) => s.location.state.feedDepth })
 
   return (
     <Link
       to="/"
       onClick={(e) => {
         const opensNewTab = e.metaKey || e.ctrlKey || e.shiftKey || e.altKey
-        if (!fromFeed || opensNewTab) return
+        if (!feedDepth || opensNewTab) return
         e.preventDefault()
-        router.history.back()
+        router.history.go(-feedDepth)
       }}
       className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground md:min-h-0"
     >

@@ -37,6 +37,8 @@ import { LoadError } from "@/components/load-error"
 import { TagSheet } from "@/components/tag-sheet"
 
 const STRIP_EDGE_PX = 48
+const STRIP_LINK =
+  "inline-flex min-h-11 shrink-0 items-center whitespace-nowrap no-underline underline-offset-4 hover:underline"
 const SORT_STORAGE_KEY = "breadcrumbs-tag-sort"
 
 const SORT_LABELS: Record<TagSort, string> = {
@@ -234,14 +236,11 @@ function TagPill({
         aria-label={`${tag.name}, ${tag.theme_count} ${tag.theme_count === 1 ? "theme" : "themes"}`}
         aria-current={isActive ? "page" : undefined}
         className={cn(
-          "inline-flex min-h-11 shrink-0 items-center rounded-full px-3 no-underline transition-colors whitespace-nowrap",
-          isActive
-            ? "bg-foreground text-background font-medium"
-            : "bg-secondary text-muted-foreground hover:text-foreground",
+          STRIP_LINK,
+          isActive && "font-semibold underline",
         )}
       >
         {tag.name}
-        <span className="ml-1 text-xs">{tag.theme_count}</span>
       </Link>
     </div>
   )
@@ -282,22 +281,18 @@ function HorizontalTagBar({
         <nav
           ref={stripRef}
           aria-label="Tags"
-          className="-mx-1 flex gap-2 overflow-x-auto p-1 scrollbar-none text-sm"
+          className="-mx-5 flex gap-5.5 overflow-x-auto px-5 py-1 scrollbar-none text-[0.9375rem]"
         >
-          <Link
-            to="/"
-            search={(prev: StreamSearch) => ({ q: prev.q })}
-            activeOptions={{ exact: true }}
-            aria-current={!activeTag ? "page" : undefined}
-            className={cn(
-              "inline-flex min-h-11 shrink-0 items-center rounded-full px-3 no-underline transition-colors whitespace-nowrap",
-              !activeTag
-                ? "bg-foreground text-background font-medium"
-                : "bg-secondary text-muted-foreground hover:text-foreground",
-            )}
-          >
-            All
-          </Link>
+          {activeTag && (
+            <Link
+              to="/"
+              search={(prev: StreamSearch) => ({ q: prev.q })}
+              activeOptions={{ exact: true }}
+              className={STRIP_LINK}
+            >
+              All themes
+            </Link>
+          )}
           {subjects.map((tag) => (
             <TagPill
               key={tag.id}
@@ -310,7 +305,7 @@ function HorizontalTagBar({
             <button
               type="button"
               onClick={() => setSheetOpen(true)}
-              className="min-h-11 shrink-0 rounded-full px-3 text-sm whitespace-nowrap bg-secondary text-muted-foreground hover:text-foreground transition-colors border border-dashed border-border cursor-pointer"
+              className={cn(STRIP_LINK, "cursor-pointer text-muted-foreground")}
             >
               All {tags.length} tags
             </button>
@@ -335,7 +330,7 @@ function SortableTagLink({
 }: {
   tag: TagWithCount
   isActive: boolean
-  tier: number
+  tier?: number
   canDrag: boolean
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
@@ -373,15 +368,18 @@ function SortableTagLink({
         aria-label={`${tag.name}, ${tag.theme_count} ${tag.theme_count === 1 ? "theme" : "themes"}`}
         aria-current={isActive ? "page" : undefined}
         className={cn(
-          "flex items-center justify-between rounded-sm px-2 py-0.5 no-underline hover:text-foreground transition-colors flex-1 min-w-0",
+          "flex items-center justify-between rounded-sm px-2 py-1 no-underline underline-offset-4 hover:text-foreground hover:underline flex-1 min-w-0",
           isActive
-            ? "bg-secondary text-foreground font-semibold" : USAGE_TIER_CLASSES[tier],
+            ? "bg-secondary text-foreground font-semibold"
+            : tier !== undefined && USAGE_TIER_CLASSES[tier],
         )}
       >
         <span className="truncate">{tag.name}</span>
-        <span className="text-xs text-muted-foreground ml-2 shrink-0 tabular-nums">
-          {tag.theme_count}
-        </span>
+        {tier !== undefined && (
+          <span className="text-xs text-muted-foreground ml-2 shrink-0 tabular-nums">
+            {tag.theme_count}
+          </span>
+        )}
       </Link>
     </div>
   )
@@ -406,21 +404,17 @@ function VerticalTagList({
   const canDrag = isAuthenticated() && (!expanded || sort === "custom")
 
   return (
-    <nav aria-label="Tags" className="-mx-2 text-sm">
-      <Link
-        to="/"
-        search={(prev: StreamSearch) => ({ q: prev.q })}
-        activeOptions={{ exact: true }}
-        aria-current={!activeTag ? "page" : undefined}
-        className={cn(
-          "mb-1 block rounded-sm px-2 py-0.5 no-underline hover:text-foreground transition-colors",
-          !activeTag
-            ? "bg-secondary text-foreground font-semibold"
-            : "text-muted-foreground",
-        )}
-      >
-        All
-      </Link>
+    <nav aria-label="Tags" className="-mx-2 -mt-1 text-[0.9375rem]">
+      {activeTag && (
+        <Link
+          to="/"
+          search={(prev: StreamSearch) => ({ q: prev.q })}
+          activeOptions={{ exact: true }}
+          className="mb-1 block rounded-sm px-2 py-1 text-muted-foreground no-underline hover:text-foreground"
+        >
+          All themes
+        </Link>
+      )}
       {expanded && (
         <div className="space-y-2 px-2 py-2">
           <Input
@@ -466,7 +460,7 @@ function VerticalTagList({
               key={tag.id}
               tag={tag}
               isActive={activeTag === tag.name}
-              tier={getUsageTier(tag.theme_count, maxCount)}
+              tier={expanded ? getUsageTier(tag.theme_count, maxCount) : undefined}
               canDrag={canDrag && (expanded || isSubject(tags, tag))}
             />
           ))}
@@ -485,7 +479,7 @@ function VerticalTagList({
             setExpanded(!expanded)
             setFilter("")
           }}
-          className="mt-1 block w-full cursor-pointer rounded-sm px-2 py-1 text-left text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground"
+          className="mt-1 block w-full cursor-pointer rounded-sm px-2 py-1 text-left text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
         >
           {expanded ? "Fewer tags" : `All ${tags.length} tags`}
         </button>
