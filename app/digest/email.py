@@ -63,12 +63,12 @@ def send_digest_email(
     resend.Emails.send({
         "from": "crumb.blog <notes@crumb.blog>",
         "to": [email],
-        "subject": f"Weekly summary: {digest_title}",
+        "subject": f"crumb.blog summary: {digest_title}",
         "html": f"""\
 <div style="font-family: Georgia, serif; max-width: 600px; margin: 0 auto; padding: 40px 20px;">
-  <p style="font-size: 16px; line-height: 1.6; color: #1a1a1a;">
+  <div style="font-size: 16px; line-height: 1.6; color: #1a1a1a;">
     {digest_html}
-  </p>
+  </div>
   <p style="margin: 24px 0;">
     <a href="{base}" style="font-size: 14px; color: #1a1a1a; text-decoration: underline;">
       See the full feed →

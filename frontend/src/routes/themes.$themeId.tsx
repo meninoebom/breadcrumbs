@@ -5,6 +5,7 @@ import { LoadError } from "@/components/load-error"
 import { NearbyThemes } from "@/components/nearby-themes"
 import { ReaderLayout } from "@/components/reader-layout"
 import { StreamSkeleton } from "@/components/stream-skeleton"
+import { SubscribeWidget } from "@/components/subscribe-widget"
 import { ThemeSection } from "@/components/theme-section"
 import { ApiError, fetchTheme } from "@/lib/api"
 
@@ -65,6 +66,7 @@ function ThemePermalink() {
           <ThemeSection theme={theme} variant="permalink" />
         </div>
         <NearbyThemes themeId={theme.id} />
+        <SubscribeWidget />
       </div>
     </ReaderLayout>
   )

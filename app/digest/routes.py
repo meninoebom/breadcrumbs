@@ -9,6 +9,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, EmailStr
+from resend.exceptions import ResendError
 from sqlmodel import Session, col, delete, select
 
 from app.auth import is_admin, require_admin
@@ -218,7 +219,7 @@ def send_test_endpoint(
 
     try:
         send_test_email(digest, req.email)
-    except (RuntimeError, OSError) as e:
+    except (RuntimeError, OSError, ResendError) as e:
         raise HTTPException(status_code=502, detail=f"Failed to send test email: {e}")
 
     return {"message": f"Test email sent to {req.email}"}

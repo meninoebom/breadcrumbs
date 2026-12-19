@@ -6,6 +6,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
+from resend.exceptions import ResendError
 from sqlmodel import select
 
 from app.models import (
@@ -271,6 +272,21 @@ def test_send_test_failure(mock_send, client, session):
         json={"email": "test@example.com"},
     )
     assert resp.status_code == 502
+
+
+@patch("app.digest.email.resend.Emails.send")
+def test_send_test_reports_why_resend_refused(mock_send, client, session, monkeypatch):
+    monkeypatch.setenv("RESEND_API_KEY", "test")
+    mock_send.side_effect = ResendError(
+        code=403, error_type="validation_error", message="Domain not verified", suggested_action=""
+    )
+    d = _make_digest(session)
+    session.commit()
+    resp = client.post(
+        f"/api/digests/{d.id}/send-test", json={"email": "test@example.com"}
+    )
+    assert resp.status_code == 502
+    assert "Domain not verified" in resp.json()["detail"]
 
 
 # ── send_digest_to_subscribers (unit) ────────────────────────────────

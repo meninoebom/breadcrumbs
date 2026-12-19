@@ -49,7 +49,8 @@
 - Superseded by APScheduler but kept for manual triggering
 
 ## Email subscriptions (modular, can be removed)
-- `SubscribeWidget` (double opt-in) exists but is not placed on any page. Don't place it until a test email arrives: as of 2026-12 the production Resend key is invalid and crumb.blog has no sending records in DNS
+- `SubscribeWidget` (double opt-in) ends the feed and each theme page, but not filtered views
+- Sending needs both a working `RESEND_API_KEY` and crumb.blog verified in Resend (DNS is at Porkbun). Check with a test send (`POST /api/digests/{id}/send-test`), which returns Resend's reason when it fails
 - Resend for delivery (RESEND_API_KEY env var)
 - Emails contain the short summary + link to homepage
 - Subscriber flow is fully independent of summary display
