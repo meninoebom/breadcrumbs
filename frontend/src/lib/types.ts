@@ -89,6 +89,11 @@ export interface DigestPublic {
   created_at: string
 }
 
+export type DigestFailure = Pick<
+  DigestPublic,
+  "digest_type" | "period_start" | "period_end"
+> & { error: string }
+
 /** A past calendar month rendered collapsed in the feed. */
 export interface MonthSummary {
   year: number

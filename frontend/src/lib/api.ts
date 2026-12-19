@@ -2,6 +2,7 @@ import { clearToken, getToken } from "./auth"
 import type {
   BreadcrumbInput,
   BreadcrumbPublic,
+  DigestFailure,
   DigestPublic,
   DigestType,
   GenerateImageResponse,
@@ -278,8 +279,23 @@ export function fetchAllDigests(): Promise<DigestPublic[]> {
   return apiFetch("/api/digests/admin", "digests (admin)")
 }
 
-export function generateDigest(digestType: DigestType = "weekly"): Promise<DigestPublic> {
-  return apiMutate(`/api/digests/generate?digest_type=${digestType}`, {
+export function fetchDigestFailures(): Promise<DigestFailure[]> {
+  return apiFetch("/api/digests/failures", "failed digests")
+}
+
+export interface DigestRequest {
+  digest_type: DigestType
+  period_start?: string
+  period_end?: string
+}
+
+export function generateDigest({
+  digest_type,
+  period_start,
+  period_end,
+}: DigestRequest): Promise<DigestPublic> {
+  const query = buildQueryString({ digest_type, period_start, period_end })
+  return apiMutate(`/api/digests/generate${query}`, {
     method: "POST",
     label: "generate digest",
   })

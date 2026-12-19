@@ -87,9 +87,9 @@ bullet (with a new `as of` date) whenever a plan or service changes.
   here, e.g. `Railway Hobby $5/mo incl. $5 usage (as of 2026-10)`.
 - **Cloudflare R2** — object storage for uploaded + AI-generated images. Effectively
   free at current volume (within the free tier) (as of 2026-10).
-- **Anthropic API** — Claude Haiku 4.5 for tag suggestions, digests, and theme-image
-  prompts. Usage-metered, fractions of a cent per call; negligible at current volume
-  (as of 2026-10).
+- **Anthropic API** — Claude Haiku 4.5 for tag suggestions and theme-image prompts,
+  Claude Sonnet 5.5 for the weekly and monthly digests. Usage-metered, about a cent or
+  less per call; negligible at current volume (as of 2026-12).
 - **Replicate** — Flux Schnell for theme cover images. Usage-metered, ~$0.012 per
   grid-of-4 generation (~$0.0125 incl. the Haiku prompt call); only on writer click
   (as of 2026-10). See `docs/theme-images.md`.

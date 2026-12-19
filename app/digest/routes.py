@@ -9,12 +9,14 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, EmailStr
-from sqlmodel import Session, col, select
+from sqlmodel import Session, col, delete, select
 
 from app.auth import is_admin, require_admin
 from app.db import get_session
 from app.models import (
     Digest,
+    DigestFailure,
+    DigestFailurePublic,
     DigestPublic,
     DigestStatus,
     DigestType,
@@ -22,6 +24,7 @@ from app.models import (
 )
 from app.digest.email import send_confirmation_email
 from app.digest.generate import (
+    NothingToSummarize,
     generate_digest,
     generate_monthly_digest,
     get_current_month_bounds,
@@ -50,6 +53,24 @@ def list_all_digests(
         .limit(limit)
     )
     return session.exec(statement).all()
+
+
+@router.get("/failures", response_model=list[DigestFailurePublic])
+def list_unresolved_failures(
+    session: Session = Depends(get_session),
+    _admin: None = Depends(require_admin),
+):
+    """Scheduled digests that failed and still don't exist, newest first."""
+    written = (
+        select(Digest.id)
+        .where(Digest.period_start == DigestFailure.period_start)
+        .where(Digest.digest_type == DigestFailure.digest_type)
+    )
+    return session.exec(
+        select(DigestFailure)
+        .where(~written.exists())
+        .order_by(col(DigestFailure.period_start).desc())
+    ).all()
 
 
 # ---------- public endpoints ----------
@@ -119,6 +140,15 @@ def generate_digest_endpoint(
             digest = generate_monthly_digest(session, period_start, period_end)
         else:
             digest = generate_digest(session, period_start, period_end)
+    except NothingToSummarize as e:
+        session.exec(
+            delete(DigestFailure)
+            .where(col(DigestFailure.period_start) == period_start)
+            .where(col(DigestFailure.digest_type) == digest_type)
+        )
+        # get_session rolls back when the request raises.
+        session.commit()
+        raise HTTPException(status_code=422, detail=str(e))
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
 
@@ -336,7 +366,9 @@ def cron_weekly_digest(
 
     # Idempotent: skip generation if already exists
     existing = session.exec(
-        select(Digest).where(Digest.period_start == period_start)
+        select(Digest)
+        .where(Digest.period_start == period_start)
+        .where(Digest.digest_type == DigestType.weekly)
     ).first()
 
     if existing:

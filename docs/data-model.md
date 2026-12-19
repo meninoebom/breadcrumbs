@@ -6,6 +6,7 @@
 - `visibility` - Enum: draft or published (controls reader visibility)
 - `created_at` - When theme was created
 - `updated_at` - Last modified datetime
+- `published_at` - When the theme was first published; decides which digest covers it. Not in the public API
 - `breadcrumbs` - Relationship to breadcrumbs (one-to-many)
 - `tags` - Relationship to tags (many-to-many via ThemeTag)
 - **Purpose:** A thought that can have sub-thoughts (breadcrumbs). Themes are the primary organizational unit. Tags and visibility are managed at theme level.

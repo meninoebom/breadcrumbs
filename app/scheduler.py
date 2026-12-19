@@ -6,6 +6,8 @@ Two jobs:
 """
 
 import logging
+from collections.abc import Callable
+from datetime import date
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
@@ -13,65 +15,75 @@ from sqlmodel import Session, col, select
 
 from app.db import engine
 from app.digest.generate import (
+    NothingToSummarize,
     generate_digest,
     generate_monthly_digest,
     get_current_month_bounds,
     get_current_week_bounds,
 )
 from app.digest.send import send_digest_to_subscribers
-from app.models import Digest, DigestStatus, DigestType
+from app.models import Digest, DigestFailure, DigestStatus, DigestType
 
 logger = logging.getLogger(__name__)
 
 scheduler = BackgroundScheduler()
 
 
-def scheduled_generate():
-    """Generate a draft digest for the most recently completed week."""
-    period_start, period_end = get_current_week_bounds()
-
-    with Session(engine) as session:
-        existing = session.exec(
-            select(Digest).where(Digest.period_start == period_start)
-        ).first()
-        if existing:
-            logger.info("Digest already exists for week of %s (id=%d), skipping", period_start, existing.id)
-            return
-
-        try:
-            digest = generate_digest(session, period_start, period_end)
-            session.commit()
-            logger.info("Generated draft digest id=%d for week of %s", digest.id, period_start)
-        except ValueError as e:
-            logger.warning("Digest generation skipped: %s", e)
-        except Exception:
-            session.rollback()
-            logger.exception("Unexpected error generating digest")
-
-
-def scheduled_monthly_generate():
-    """Generate a draft monthly digest for the most recently completed month."""
-    period_start, period_end = get_current_month_bounds()
-
+def _generate(
+    digest_type: DigestType,
+    generate: Callable[[Session, date, date], Digest],
+    period_start: date,
+    period_end: date,
+) -> None:
     with Session(engine) as session:
         existing = session.exec(
             select(Digest)
             .where(Digest.period_start == period_start)
-            .where(Digest.digest_type == DigestType.monthly)
+            .where(Digest.digest_type == digest_type)
         ).first()
         if existing:
-            logger.info("Monthly digest already exists for %s (id=%d), skipping", period_start, existing.id)
+            logger.info("%s digest already exists for %s (id=%d), skipping", digest_type.value, period_start, existing.id)
             return
 
         try:
-            digest = generate_monthly_digest(session, period_start, period_end)
+            digest = generate(session, period_start, period_end)
             session.commit()
-            logger.info("Generated draft monthly digest id=%d for %s", digest.id, digest.title)
-        except ValueError as e:
-            logger.warning("Monthly digest generation skipped: %s", e)
-        except Exception:
+            logger.info("Generated draft %s digest id=%d for %s", digest_type.value, digest.id, period_start)
+        except NothingToSummarize as e:
+            logger.info("No %s digest for %s: %s", digest_type.value, period_start, e)
+        except Exception as e:
             session.rollback()
-            logger.exception("Unexpected error generating monthly digest")
+            logger.exception("Could not generate the %s digest for %s", digest_type.value, period_start)
+            _record_failure(session, digest_type, period_start, period_end, str(e))
+
+
+def _record_failure(
+    session: Session,
+    digest_type: DigestType,
+    period_start: date,
+    period_end: date,
+    error: str,
+) -> None:
+    failure = session.exec(
+        select(DigestFailure)
+        .where(DigestFailure.period_start == period_start)
+        .where(DigestFailure.digest_type == digest_type)
+    ).first() or DigestFailure(
+        digest_type=digest_type, period_start=period_start, period_end=period_end, error=error
+    )
+    failure.error = error
+    session.add(failure)
+    session.commit()
+
+
+def scheduled_generate():
+    """Generate a draft digest for the most recently completed week."""
+    _generate(DigestType.weekly, generate_digest, *get_current_week_bounds())
+
+
+def scheduled_monthly_generate():
+    """Generate a draft monthly digest for the most recently completed month."""
+    _generate(DigestType.monthly, generate_monthly_digest, *get_current_month_bounds())
 
 
 def scheduled_publish_and_send():

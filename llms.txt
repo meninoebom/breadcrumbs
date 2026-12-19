@@ -38,7 +38,7 @@ Breadcrumbs is a web application for capturing and organizing stream-of-consciou
 - Package manager is **pnpm 10.33.0**, pinned via `packageManager` in `frontend/package.json`. Do not use npm or yarn here.
 
 **External services:**
-- Anthropic Claude (Haiku) for tag suggestions, cover-image scene descriptions, and digest writing
+- Anthropic Claude: Haiku for tag suggestions and cover-image scene descriptions, Sonnet for digest writing
 - Replicate (Flux Schnell) for cover-image rendering
 - Cloudflare R2 for image storage
 - Resend for digest email delivery

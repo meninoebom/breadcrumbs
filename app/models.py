@@ -4,6 +4,7 @@ import re
 from typing import List, Optional
 
 from pydantic import field_validator
+from sqlalchemy import event
 from sqlmodel import Field, Index, Relationship, SQLModel, UniqueConstraint, text
 
 
@@ -50,6 +51,9 @@ class ThemeBase(SQLModel, table=False):
 class Theme(ThemeBase, table=True):
     __tablename__ = "theme"
     id: Optional[int] = Field(default=None, primary_key=True)
+    published_at: Optional[datetime] = Field(
+        default=None, description="When this theme was first published"
+    )
     breadcrumbs: List["Breadcrumb"] = Relationship(  # type: ignore
         back_populates="theme",
         sa_relationship_kwargs={
@@ -72,6 +76,13 @@ class Theme(ThemeBase, table=True):
     def __str__(self) -> str:
         preview = self.body_md[:40] if self.body_md else ""
         return f"Theme(id={self.id}, body={preview!r}, visibility={self.visibility})"
+
+
+@event.listens_for(Theme, "before_insert")
+@event.listens_for(Theme, "before_update")
+def _stamp_first_publication(_mapper, _connection, theme: Theme) -> None:
+    if theme.visibility == Visibility.published and theme.published_at is None:
+        theme.published_at = datetime.now(timezone.utc)
 
 
 class ThemeCreate(ThemeBase, table=False):
@@ -261,6 +272,27 @@ class DigestPublic(SQLModel, table=False):
     status: DigestStatus
     sent_at: Optional[datetime] = None
     created_at: datetime
+
+
+class DigestFailure(SQLModel, table=True):
+    """The last error from a scheduled digest that could not be written."""
+    __tablename__ = "digest_failure"
+    __table_args__ = (
+        UniqueConstraint("period_start", "digest_type", name="uq_digest_failure_period_start_type"),
+    )
+    id: Optional[int] = Field(default=None, primary_key=True)
+    digest_type: DigestType
+    period_start: date
+    period_end: date
+    error: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class DigestFailurePublic(SQLModel, table=False):
+    digest_type: DigestType
+    period_start: date
+    period_end: date
+    error: str
 
 
 class DigestCreate(SQLModel, table=False):
