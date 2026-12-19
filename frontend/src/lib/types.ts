@@ -23,6 +23,11 @@ export interface ThemePublic {
   tags: TagPublic[]
 }
 
+export interface ThemeNeighbors {
+  newer: ThemePublic | null
+  older: ThemePublic | null
+}
+
 export interface BreadcrumbPublic {
   id: number
   body_md: string

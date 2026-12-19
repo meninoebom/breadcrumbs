@@ -158,7 +158,7 @@ If you are a Claude Fable model, you are the owner and long-term maintainer of t
   consumer via a `key` prop when the storage key changes. Backs the breadcrumb
   add form and the new-theme page so navigation never eats writing.
 - `components/writer/markdown-field.tsx` — `WritePreviewToggle` + `MarkdownPreview`
-  (matches the read view's `prose prose-sm`). Keep the textarea mounted (hide via
+  (compact `prose prose-sm`; the public pages use the larger `prose reading`). Keep the textarea mounted (hide via
   `cn(mode === "preview" && "hidden")`) so content, cursor, and the Cmd+Enter
   binding survive the toggle.
 - `hooks/use-theme-jobs.ts` — image generation and tag suggestions, held in the
@@ -216,8 +216,9 @@ If yes, update this CLAUDE.md with the pattern or gotcha — don't wait to be as
 - **Agent authoring:** OpenClaw skill enables content creation via Telegram (voice or text input) — to be replaced by a self-contained agent with SQLite + vector memory (see issue #40)
 - **Phone authoring (MCP connector):** an MCP server at `/mcp` exposes focused authoring tools (create/edit themes and breadcrumbs, find, publish/unpublish, suggest tags) to the Claude app as a custom connector, so content can be authored from a phone. Single token gate (`MCP_CONNECTOR_TOKEN`); deploys dark until the token is set. See `docs/mcp-authoring.md`.
 - **AI tag suggestions:** After theme creation, `POST /api/themes/{id}/suggest-tags` returns 3–5 Claude Haiku-generated tags; suggestions appear beside the tag input in the writer, and clicking one adds it
-- **Sidebar digest nav:** Monthly digest links in left sidebar smooth-scroll to digest position in feed (desktop only)
-- **Theme permalinks:** Standalone `/themes/$themeId` pages for sharing individual themes, with hover-visible link icon in the feed
+- **AI summaries stay labelled and come second:** every digest renders through `AiSummary`, headed "Summary written by AI", after the themes it covers and never above them
+- **Openings:** a theme's first paragraph is its heading, sized by length in `lib/opening.ts`; later paragraphs read at body size
+- **Theme permalinks:** Standalone `/themes/$themeId` pages for sharing individual themes, opened from the date in the feed, ending with links to the newer and older published themes
 - **Image uploads:** Upload images/GIFs to Cloudflare R2 via `POST /api/uploads`, insert markdown image syntax into breadcrumbs
 - **AI theme cover images:** Claude (Haiku 4.5) translates theme text into a concrete scene, Flux Schnell renders 4 candidates, writer picks one. Generated at Flux's `21:9` (really 1536x640, so 12:5) and displayed at `aspect-[12/5]` everywhere; change both together or images get cropped. Requires `ANTHROPIC_API_KEY` and `REPLICATE_API_TOKEN`.
 
@@ -250,6 +251,10 @@ If yes, update this CLAUDE.md with the pattern or gotcha — don't wait to be as
 **Drafts are private at the API, not just in the UI:**
 - Any public GET that returns themes or their breadcrumbs must take `admin: bool = Depends(is_admin)` and hide drafts when it is false. Filtering in the frontend leaked every draft through `/api/themes`.
 - `is_admin` returns 401 for a bad or expired token instead of treating it as anonymous, so an expired session sends the writer to login rather than making drafts vanish.
+
+**Reader type styles:**
+- Rules meant to override the typography plugin's `.prose` must sit outside `@layer` in `index.css`. The plugin is in the utilities layer, so anything in `@layer base` silently loses to it.
+- `cn()` drops an earlier `leading-*` when a `text-<size>` class follows it. Put the size first.
 
 **Keeping the reader's place in the feed:**
 - The router restores scroll as soon as the route renders, so Back works only because the feed renders at full height from the query cache. Anything that delays feed content on a cached visit (a spinner, a new uncached query, a short `gcTime`) sends the reader to the top.

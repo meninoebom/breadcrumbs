@@ -270,6 +270,12 @@ class DigestCreate(SQLModel, table=False):
     period_end: date
 
 
+class ThemeNeighbors(SQLModel, table=False):
+    """The published themes on either side of one theme, by date."""
+    newer: Optional[ThemePublic] = None
+    older: Optional[ThemePublic] = None
+
+
 class MonthSummary(SQLModel, table=False):
     """Summary of a calendar month rendered as a collapsed card in the feed."""
     year: int

@@ -7,9 +7,9 @@ export const Route = createFileRoute("/about")({
 function About() {
   return (
     <div className="max-w-2xl mx-auto space-y-6">
-      <h1 className="text-2xl font-bold tracking-tight">About</h1>
+      <h1 className="font-reading text-3xl font-semibold tracking-tight">About</h1>
 
-      <div className="prose prose-sm max-w-none space-y-4">
+      <div className="prose reading max-w-150">
         <p>
           I'm Brandon. I build things and think about building things, which
           sometimes feels like the same activity. Right now a lot of that

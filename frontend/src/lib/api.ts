@@ -8,6 +8,7 @@ import type {
   MonthSummary,
   TagWithCount,
   ThemeCreateInput,
+  ThemeNeighbors,
   ThemePublic,
   ThemeUpdateInput,
   Visibility,
@@ -159,6 +160,10 @@ async function apiMutate<T = void>(
 
 export function fetchTheme(themeId: number): Promise<ThemePublic> {
   return apiFetch(`/api/themes/${themeId}`, "theme")
+}
+
+export function fetchThemeNeighbors(themeId: number): Promise<ThemeNeighbors> {
+  return apiFetch(`/api/themes/${themeId}/neighbors`, "nearby themes")
 }
 
 // ---------------------------------------------------------------------------

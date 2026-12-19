@@ -2,6 +2,9 @@ import { createFileRoute } from "@tanstack/react-router"
 import { useQuery } from "@tanstack/react-query"
 import { BackLink } from "@/components/back-link"
 import { LoadError } from "@/components/load-error"
+import { NearbyThemes } from "@/components/nearby-themes"
+import { ReaderLayout } from "@/components/reader-layout"
+import { StreamSkeleton } from "@/components/stream-skeleton"
 import { ThemeSection } from "@/components/theme-section"
 import { ApiError, fetchTheme } from "@/lib/api"
 
@@ -22,13 +25,12 @@ function ThemePermalink() {
 
   if (isLoading) {
     return (
-      <div className="max-w-2xl mx-auto space-y-6">
-        <BackLink />
-        <div className="animate-pulse space-y-3">
-          <div className="h-4 bg-muted rounded w-full" />
-          <div className="h-4 bg-muted rounded w-3/4" />
+      <ReaderLayout>
+        <div className="space-y-8">
+          <BackLink />
+          <StreamSkeleton />
         </div>
-      </div>
+      </ReaderLayout>
     )
   }
 
@@ -46,20 +48,24 @@ function ThemePermalink() {
 
   if (!theme) {
     return (
-      <div className="max-w-2xl mx-auto space-y-4">
-        <BackLink />
-        <LoadError
-          message="Couldn't load this theme."
-          onRetry={refetch}
-        />
-      </div>
+      <ReaderLayout>
+        <div className="space-y-4">
+          <BackLink />
+          <LoadError message="Couldn't load this theme." onRetry={refetch} />
+        </div>
+      </ReaderLayout>
     )
   }
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
-      <BackLink />
-      <ThemeSection theme={theme} variant="permalink" animate={false} />
-    </div>
+    <ReaderLayout>
+      <div className="space-y-14 md:space-y-22">
+        <div className="space-y-4 md:space-y-8">
+          <BackLink />
+          <ThemeSection theme={theme} variant="permalink" />
+        </div>
+        <NearbyThemes themeId={theme.id} />
+      </div>
+    </ReaderLayout>
   )
 }

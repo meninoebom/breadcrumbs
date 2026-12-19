@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, FastAPI, File, HTTPException, Query, Upl
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import nulls_last
+from sqlalchemy import nulls_last, tuple_
 from sqlalchemy.exc import DataError, IntegrityError, OperationalError
 from starlette.requests import Request
 from sqlmodel import Session, SQLModel, col, func, or_, select
@@ -43,6 +43,7 @@ from app.models import (
     TagWithCount,
     Theme,
     ThemeCreate,
+    ThemeNeighbors,
     ThemePublic,
     ThemeTag,
     ThemeUpdate,
@@ -330,6 +331,31 @@ def get_theme(
     admin: bool = Depends(is_admin),
 ):
     return _get_readable_theme(session, theme_id, admin)
+
+
+@router.get("/themes/{theme_id}/neighbors", response_model=ThemeNeighbors)
+def get_theme_neighbors(
+    theme_id: int,
+    session: Session = Depends(get_session),
+    admin: bool = Depends(is_admin),
+):
+    theme = _get_readable_theme(session, theme_id, admin)
+    position = tuple_(col(Theme.created_at), col(Theme.id))
+    here = (theme.created_at, theme.id)
+    published = select(Theme).where(Theme.visibility == Visibility.published)
+
+    return ThemeNeighbors(
+        newer=session.exec(
+            published.where(position > here)
+            .order_by(col(Theme.created_at), col(Theme.id))
+            .limit(1)
+        ).first(),
+        older=session.exec(
+            published.where(position < here)
+            .order_by(col(Theme.created_at).desc(), col(Theme.id).desc())
+            .limit(1)
+        ).first(),
+    )
 
 
 @router.put("/themes/{theme_id}", response_model=ThemePublic)

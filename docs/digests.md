@@ -6,17 +6,18 @@
 - `app/digest/` -- Generation (Claude), email (Resend), sending, API routes
 - Models: `Digest`, `DigestType`, `Subscriber`, `DigestSend` (in `app/models.py`)
 - `DigestType` enum: `weekly` or `monthly` -- stored on the `Digest` model
-- Frontend: summaries render inline via `WeeklySummary` component in the main feed
+- Frontend: summaries render inline via the `AiSummary` component in the main feed
 - Writer dashboard: digests interleaved chronologically with themes, clickable detail page at `/writer/digests/$digestId`
 - Confirm/unsubscribe pages: `/digest/confirm`, `/digest/unsubscribe`
 - Scheduler: `app/scheduler.py` -- APScheduler `BackgroundScheduler` with three cron jobs
-- AI indicator: subtle sparkles icon (lucide-react) in bottom-right of every summary card, with "AI-generated summary" tooltip
+- AI indicator: every summary is headed "Summary written by AI"
 
 ## How summaries appear in the feed
-- The feed merges date-grouped themes and published digests into one chronological list
-- Summaries are keyed by `period_end` date, so they appear after that period's content
-- Different visual treatment: dashed border, muted background, lighter heading
-- Monthly headings show "February 2026", weekly show "Week of Feb 1-7, 2026"
+- The feed merges themes and published weekly digests into one list, newest first
+- Weekly summaries are placed by `period_start`, so in the newest-first feed they come after every theme from that week
+- A monthly summary shows only when its month is opened, after all of that month's themes
+- Different visual treatment: sans-serif, smaller and lighter than Brandon's writing
+- The period shows under the heading: "February 2026" or "February 1 to February 7"
 - Summaries are hidden when tag/search filters are active
 
 ## Progressive summarization
@@ -47,7 +48,7 @@
 - Superseded by APScheduler but kept for manual triggering
 
 ## Email subscriptions (modular, can be removed)
-- Subscribe widget at bottom of feed with double opt-in flow
+- `SubscribeWidget` (double opt-in) exists but is not placed on any page
 - Resend for delivery (RESEND_API_KEY env var)
 - Emails contain the short summary + link to homepage
 - Subscriber flow is fully independent of summary display
