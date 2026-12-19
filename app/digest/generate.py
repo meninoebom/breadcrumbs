@@ -97,7 +97,8 @@ def _write_summary(system: str, prompt: str) -> str:
             messages=[{"role": "user", "content": prompt}],
         )
     except anthropic.APIError as e:
-        raise ValueError(f"Claude could not write the digest: {e}")
+        # A malformed key appears in the chained error, which the scheduler logs.
+        raise ValueError(f"Claude could not write the digest: {e}") from None
 
     text = "".join(b.text for b in response.content if b.type == "text").strip()
     if response.stop_reason != "end_turn" or not text:

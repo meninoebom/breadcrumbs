@@ -139,7 +139,7 @@ function WriterNav() {
   const onDigests = useRouterState({
     select: (s) => s.location.pathname.startsWith("/writer/digests"),
   })
-  const failureCount = useDigestFailures().length
+  const failureCount = useDigestFailures().failures.length
 
   return (
     <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-5 gap-y-1">

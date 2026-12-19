@@ -25,11 +25,11 @@ function Digests() {
     queryFn: fetchAllDigests,
   })
 
-  const failures = useDigestFailures()
+  const { failures, error: failuresError } = useDigestFailures()
 
   const generate = useMutation({
     mutationFn: generateDigest,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["digests"] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["digests"] }),
   })
 
   // Callbacks passed to mutate() are skipped once this page unmounts, so a
@@ -43,6 +43,8 @@ function Digests() {
         }),
     })
   }
+
+  const shownError = generate.error ?? error ?? failuresError
 
   return (
     <div className="space-y-4">
@@ -89,9 +91,9 @@ function Digests() {
         </div>
       ))}
 
-      {(generate.error ?? error) && (
+      {shownError && (
         <p className="text-sm text-destructive">
-          {(generate.error ?? error)?.message}
+          {shownError.message}
         </p>
       )}
 

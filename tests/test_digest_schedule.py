@@ -97,6 +97,65 @@ def test_a_failure_shows_until_the_digest_is_written(
     assert client.get("/api/digests/failures").json() == []
 
 
+def test_a_repeated_failure_keeps_the_latest_reason(
+    client, session, claude, run_weekly, published_theme
+):
+    claude.side_effect = _retired_model()
+    run_weekly()
+    claude.side_effect = None
+    claude.return_value = _reply(_block("text", text="A"), stop_reason="max_tokens")
+    run_weekly()
+    [failure] = client.get("/api/digests/failures").json()
+    assert "max_tokens" in failure["error"]
+
+
+def test_weekly_and_monthly_failures_are_separate(
+    client, session, claude, run_weekly, published_theme, monkeypatch
+):
+    monkeypatch.setattr(
+        scheduler, "get_current_month_bounds", lambda: (WEEK[0], date(2026, 6, 30))
+    )
+    claude.side_effect = _retired_model()
+    run_weekly()
+    scheduler.scheduled_monthly_generate()
+    assert len(client.get("/api/digests/failures").json()) == 2
+
+    claude.side_effect = None
+    scheduler.scheduled_monthly_generate()
+    assert session.exec(select(Digest)).one().title == "June 2026"
+    [left] = client.get("/api/digests/failures").json()
+    assert left["digest_type"] == "weekly"
+
+
+def test_retrying_a_period_that_is_now_empty_clears_the_failure(
+    client, session, claude, run_weekly, published_theme
+):
+    claude.side_effect = _retired_model()
+    run_weekly()
+    session.delete(session.exec(select(Theme)).one())
+    session.commit()
+
+    response = client.post(
+        "/api/digests/generate?period_start=2026-06-01&period_end=2026-06-07"
+    )
+    assert response.status_code == 422
+    session.rollback()
+    assert client.get("/api/digests/failures").json() == []
+
+
+def test_skip_means_there_is_nothing_to_summarize(claude):
+    claude.return_value = _reply(_block("text", text="SKIP"))
+    with pytest.raises(generate.NothingToSummarize):
+        generate._write_summary("system", "prompt")
+
+
+def test_a_theme_created_already_published_gets_a_publication_date(session):
+    theme = Theme(body_md="Straight out", visibility=Visibility.published)
+    session.add(theme)
+    session.flush()
+    assert theme.published_at is not None
+
+
 def test_a_week_with_nothing_published_is_not_a_failure(session, claude, run_weekly):
     run_weekly()
     claude.assert_not_called()
