@@ -16,12 +16,11 @@ from sqlalchemy.exc import DataError, IntegrityError, OperationalError
 from starlette.requests import Request
 from sqlmodel import Session, SQLModel, col, func, or_, select
 
-import anthropic as anthropic_lib
 
 from app.auth import create_access_token, is_admin, require_admin, verify_admin_password
 from app.db import get_session
 from app.feed import months_to_collapse
-from app.tag_suggester import suggest_tags
+from app.tag_suggester import TagSuggestionError, suggest_tags
 from app.images import (
     ImageCommitError,
     ImageGenerationError,
@@ -500,7 +499,7 @@ def suggest_theme_tags(
 
     try:
         tags = suggest_tags(theme.body_md, existing_tag_names)
-    except anthropic_lib.APIError as e:
+    except TagSuggestionError as e:
         logger.warning("Tag suggestion failed for theme %d: %s", theme_id, e)
         raise HTTPException(status_code=503, detail="Tag suggestion service unavailable")
 

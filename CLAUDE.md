@@ -87,11 +87,11 @@ bullet (with a new `as of` date) whenever a plan or service changes.
   here, e.g. `Railway Hobby $5/mo incl. $5 usage (as of 2026-10)`.
 - **Cloudflare R2** — object storage for uploaded + AI-generated images. Effectively
   free at current volume (within the free tier) (as of 2026-10).
-- **Anthropic API** — Claude Haiku 4.5 for tag suggestions and theme-image prompts,
+- **Anthropic API** — Claude Haiku 5.5 for tag suggestions and theme-image prompts,
   Claude Sonnet 5.5 for the weekly and monthly digests. Usage-metered, about a cent or
   less per call; negligible at current volume (as of 2026-12).
 - **Replicate** — Flux Schnell for theme cover images. Usage-metered, ~$0.012 per
-  grid-of-4 generation (~$0.0125 incl. the Haiku prompt call); only on writer click
+  grid-of-4 generation (the Haiku prompt call adds ~$0.0002); only on writer click
   (as of 2026-10). See `docs/theme-images.md`.
 - **Resend** — signup and summary emails from crumb.blog. Free plan, shared with other
   projects: 3 domains, 100 emails a day, 3,000 a month (as of 2026-12).
@@ -222,7 +222,7 @@ If yes, update this CLAUDE.md with the pattern or gotcha — don't wait to be as
 - **Openings:** a theme's first paragraph is its heading, sized by length in `lib/opening.ts`; later paragraphs, and themes that start with a list, quote, image or code, read at body size
 - **Theme permalinks:** Standalone `/themes/$themeId` pages for sharing individual themes, opened from the date in the feed, ending with links to the newer and older published themes
 - **Image uploads:** Upload images/GIFs to Cloudflare R2 via `POST /api/uploads`, insert markdown image syntax into breadcrumbs
-- **AI theme cover images:** Claude (Haiku 4.5) translates theme text into a concrete scene, Flux Schnell renders 4 candidates, writer picks one. Generated at Flux's `21:9` (really 1536x640, so 12:5) and displayed at `aspect-[12/5]` everywhere; change both together or images get cropped. Requires `ANTHROPIC_API_KEY` and `REPLICATE_API_TOKEN`.
+- **AI theme cover images:** Claude (Haiku 5.5) translates theme text into a concrete scene, Flux Schnell renders 4 candidates, writer picks one. Generated at Flux's `21:9` (really 1536x640, so 12:5) and displayed at `aspect-[12/5]` everywhere; change both together or images get cropped. Requires `ANTHROPIC_API_KEY` and `REPLICATE_API_TOKEN`.
 
 ## Gotchas (Critical Agent Directives)
 

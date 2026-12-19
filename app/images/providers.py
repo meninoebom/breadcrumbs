@@ -58,10 +58,10 @@ fingers, or gestures in the scene; the image generator draws whatever is named.
 - Do NOT repeat the theme's phrasing verbatim. Interpret, don't echo.
 - Do NOT use meta-language ("a painting showing X", "an image of Y"). Just the scene.
 - Do NOT include any style or medium notes — those are added downstream.
-- 1-2 sentences max. No preamble, no markdown.
+- 1-2 short sentences, 45 words at most, built around one focal subject. No preamble, no markdown.
 """
 
-DEFAULT_VISUALIZER_MODEL = "claude-haiku-4-5-20251001"
+DEFAULT_VISUALIZER_MODEL = "claude-haiku-5-5"
 
 
 class ClaudeVisualizer:
@@ -71,7 +71,7 @@ class ClaudeVisualizer:
         self,
         client: anthropic.Anthropic,
         model: str = DEFAULT_VISUALIZER_MODEL,
-        max_tokens: int = 200,
+        max_tokens: int = 2000,
     ) -> None:
         self._client = client
         self._model = model
@@ -101,16 +101,19 @@ class ClaudeVisualizer:
                 model=self._model,
                 system=VISUALIZER_SYSTEM_PROMPT,
                 max_tokens=self._max_tokens,
+                output_config={"effort": "low"},
                 messages=[{"role": "user", "content": user_message}],
             )
         except anthropic.APIError as e:
             logger.error("Claude visualizer API error: %s", e)
             raise ImageGenerationError(f"Visualizer error: {e.message}") from e
 
-        if not response.content:
-            raise ImageGenerationError("Visualizer returned empty response")
+        if response.stop_reason != "end_turn":
+            raise ImageGenerationError(
+                f"Visualizer stopped before finishing ({response.stop_reason})"
+            )
 
-        scene = response.content[0].text.strip()
+        scene = "".join(b.text for b in response.content if b.type == "text").strip()
         if not scene:
             raise ImageGenerationError("Visualizer returned empty scene")
         return scene

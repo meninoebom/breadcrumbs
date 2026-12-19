@@ -7,6 +7,7 @@ Three layers, each tested in isolation:
 """
 
 import time
+from types import SimpleNamespace
 from typing import List, Sequence
 from unittest.mock import MagicMock
 
@@ -250,12 +251,14 @@ def test_digest_strips_bare_urls():
 # ========== ClaudeVisualizer ==========
 
 
-def _fake_anthropic_response(text: str):
-    block = MagicMock()
-    block.text = text
-    response = MagicMock()
-    response.content = [block]
-    return response
+def _fake_anthropic_response(text: str, stop_reason: str = "end_turn"):
+    return SimpleNamespace(
+        content=[
+            SimpleNamespace(type="thinking", thinking=""),
+            SimpleNamespace(type="text", text=text),
+        ],
+        stop_reason=stop_reason,
+    )
 
 
 def test_claude_visualizer_returns_scene_text():
@@ -330,14 +333,15 @@ def test_claude_visualizer_wraps_api_errors():
         visualizer.describe_scene("x", [])
 
 
-def test_claude_visualizer_rejects_empty_response():
+@pytest.mark.parametrize("stop_reason", ["max_tokens", "refusal"])
+def test_claude_visualizer_rejects_unfinished_scene(stop_reason):
     client = MagicMock()
-    response = MagicMock()
-    response.content = []
-    client.messages.create.return_value = response
+    client.messages.create.return_value = _fake_anthropic_response(
+        "A single robot standing in an", stop_reason=stop_reason
+    )
     visualizer = ClaudeVisualizer(client)
 
-    with pytest.raises(ImageGenerationError, match="empty response"):
+    with pytest.raises(ImageGenerationError, match=stop_reason):
         visualizer.describe_scene("x", [])
 
 
