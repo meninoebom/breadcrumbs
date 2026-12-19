@@ -21,7 +21,7 @@
 - Summaries are hidden when tag/search filters are active
 
 ## Progressive summarization
-- Weekly digests summarize raw themes + breadcrumbs
+- Weekly digests summarize themes first published that week (`Theme.published_at`, stamped by a listener in `app/models.py`), plus their breadcrumbs. A draft finished later counts in the week it goes live
 - Monthly digests summarize published weekly digests (not raw content)
 - Fallback: if no weekly digests exist for a month, falls back to raw content
 - This creates a pyramid of abstraction: weekly captures details, monthly captures trends
@@ -39,6 +39,7 @@
 - 1st of month 6am PT (14:00 UTC): generates a draft monthly digest for the previous month
 - Tuesday 6am PT (14:00 UTC): publishes and sends any draft digests (weekly or monthly)
 - Idempotent: checks for existing digest with same `period_start` + `digest_type` before generating
+- A failed run is stored in `digest_failure` and shown in the writer, with a "Try again" button, until that digest exists. A period with nothing published is not a failure
 - Each job creates its own `Session(engine)` since it runs outside request context
 - **Known limitation:** generating early in the week/month then generating again later does NOT update the draft -- it skips because one already exists. Regeneration not yet implemented.
 
@@ -48,7 +49,7 @@
 - Superseded by APScheduler but kept for manual triggering
 
 ## Email subscriptions (modular, can be removed)
-- `SubscribeWidget` (double opt-in) exists but is not placed on any page
+- `SubscribeWidget` (double opt-in) exists but is not placed on any page. Don't place it until a test email arrives: as of 2026-12 the production Resend key is invalid and crumb.blog has no sending records in DNS
 - Resend for delivery (RESEND_API_KEY env var)
 - Emails contain the short summary + link to homepage
 - Subscriber flow is fully independent of summary display
@@ -57,6 +58,9 @@
 - `UNIQUE(period_start, digest_type)` on digest -- prevents duplicate digests per period and type
 - `UNIQUE(digest_id, subscriber_id)` on digest_send -- prevents double-sending
 - Indexes on `confirmation_token` and `unsubscribe_token` for fast lookups
+
+## Model
+`MODEL` in `app/digest/generate.py`. Anthropic retires models on a fixed date, and calls to a retired one fail. Digests stopped on 2026-06-15 this way, and stayed stopped for six months because the error was only logged as "skipped".
 
 ## Generation prompts
 Live in `app/digest/generate.py`. Weekly: `SYSTEM_PROMPT` (journalist capsule recap). Monthly: `MONTHLY_SYSTEM_PROMPT` (magazine month-in-review). Both third-person, warm, observational.

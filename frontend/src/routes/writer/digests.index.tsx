@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { fetchAllDigests, generateDigest } from "@/lib/api"
-import type { DigestPublic, DigestType } from "@/lib/types"
+import type { DigestRequest } from "@/lib/api"
+import { useDigestFailures } from "@/hooks/use-digest-failures"
+import type { DigestPublic } from "@/lib/types"
 
 export const Route = createFileRoute("/writer/digests/")({
   component: Digests,
@@ -23,15 +25,17 @@ function Digests() {
     queryFn: fetchAllDigests,
   })
 
+  const failures = useDigestFailures()
+
   const generate = useMutation({
-    mutationFn: (type: DigestType) => generateDigest(type),
+    mutationFn: generateDigest,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["digests"] }),
   })
 
   // Callbacks passed to mutate() are skipped once this page unmounts, so a
   // finished digest never pulls the writer away from another page.
-  function generateAndOpen(type: DigestType) {
-    generate.mutate(type, {
+  function generateAndOpen(request: DigestRequest) {
+    generate.mutate(request, {
       onSuccess: (digest) =>
         navigate({
           to: "/writer/digests/$digestId",
@@ -51,15 +55,39 @@ function Digests() {
               size="sm"
               variant="outline"
               disabled={generate.isPending}
-              onClick={() => generateAndOpen(type)}
+              onClick={() => generateAndOpen({ digest_type: type })}
             >
-              {generate.isPending && generate.variables === type
+              {generate.isPending && generate.variables.digest_type === type
                 ? "Generating…"
                 : `Generate ${type}`}
             </Button>
           ))}
         </div>
       </div>
+
+      {failures.map(({ error: reason, ...request }) => (
+        <div
+          key={`${request.digest_type}-${request.period_start}`}
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-destructive/40 p-4 text-sm"
+        >
+          <div className="min-w-0 flex-1 basis-72 space-y-1">
+            <p className="font-medium">
+              The {request.digest_type} digest for {request.period_start} to{" "}
+              {request.period_end} wasn&apos;t written.
+            </p>
+            <p className="wrap-break-word text-muted-foreground">{reason}</p>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={generate.isPending}
+            onClick={() => generateAndOpen(request)}
+          >
+            Try again
+          </Button>
+        </div>
+      ))}
 
       {(generate.error ?? error) && (
         <p className="text-sm text-destructive">

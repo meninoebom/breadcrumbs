@@ -92,7 +92,7 @@ def test_gather_week_content_empty_when_no_themes(session):
 
 def test_gather_week_content_includes_published_themes(session):
     theme = Theme(body_md="Thinking about recursion", visibility=Visibility.published)
-    theme.created_at = datetime(2026, 2, 18, 12, 0, tzinfo=timezone.utc)
+    theme.published_at = datetime(2026, 2, 18, 12, 0, tzinfo=timezone.utc)
     session.add(theme)
     session.flush()
     session.refresh(theme)
@@ -107,9 +107,20 @@ def test_gather_week_content_includes_published_themes(session):
     assert "First breadcrumb" in result
 
 
+def test_gather_week_content_uses_the_publication_date(session):
+    written_early = Theme(body_md="Finished later", visibility=Visibility.published)
+    written_early.created_at = datetime(2026, 2, 2, 12, 0, tzinfo=timezone.utc)
+    written_early.published_at = datetime(2026, 2, 18, 12, 0, tzinfo=timezone.utc)
+    session.add(written_early)
+    session.flush()
+
+    assert gather_week_content(session, date(2026, 2, 2), date(2026, 2, 8)) == ""
+    assert "Finished later" in gather_week_content(session, date(2026, 2, 16), date(2026, 2, 22))
+
+
 def test_gather_week_content_excludes_drafts(session):
     theme = Theme(body_md="Draft thought", visibility=Visibility.draft)
-    theme.created_at = datetime(2026, 2, 18, 12, 0, tzinfo=timezone.utc)
+    theme.published_at = datetime(2026, 2, 18, 12, 0, tzinfo=timezone.utc)
     session.add(theme)
     session.flush()
 

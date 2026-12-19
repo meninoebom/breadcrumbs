@@ -17,6 +17,13 @@ from app.models import (
     Visibility,
 )
 
+MODEL = "claude-sonnet-5-5"
+
+
+class NothingToSummarize(ValueError):
+    """The period has no published themes, so there is no digest to write."""
+
+
 SYSTEM_PROMPT = """\
 You are writing a brief weekly summary for Brandon's blog, crumb.blog.
 
@@ -41,16 +48,16 @@ def gather_week_content(
     period_start: date,
     period_end: date,
 ) -> str:
-    """Pull published themes and their breadcrumbs for the given week, formatted for Claude."""
+    """Pull themes first published in the period, with their breadcrumbs, formatted for Claude."""
     start_dt = datetime.combine(period_start, datetime.min.time(), tzinfo=timezone.utc)
     end_dt = datetime.combine(period_end, datetime.max.time(), tzinfo=timezone.utc)
 
     themes = session.exec(
         select(Theme)
         .where(Theme.visibility == Visibility.published)
-        .where(col(Theme.created_at) >= start_dt)
-        .where(col(Theme.created_at) <= end_dt)
-        .order_by(col(Theme.created_at))
+        .where(col(Theme.published_at) >= start_dt)
+        .where(col(Theme.published_at) <= end_dt)
+        .order_by(col(Theme.published_at))
     ).all()
 
     if not themes:
@@ -76,6 +83,30 @@ def gather_week_content(
     return "\n\n---\n\n".join(parts)
 
 
+def _write_summary(system: str, prompt: str) -> str:
+    api_key = os.getenv("ANTHROPIC_API_KEY")
+    if not api_key:
+        raise ValueError("ANTHROPIC_API_KEY is not set")
+
+    try:
+        response = anthropic.Anthropic(api_key=api_key).messages.create(
+            model=MODEL,
+            max_tokens=4000,
+            output_config={"effort": "low"},
+            system=system,
+            messages=[{"role": "user", "content": prompt}],
+        )
+    except anthropic.APIError as e:
+        raise ValueError(f"Claude could not write the digest: {e}")
+
+    text = "".join(b.text for b in response.content if b.type == "text").strip()
+    if response.stop_reason != "end_turn" or not text:
+        raise ValueError(f"Claude stopped before finishing the digest ({response.stop_reason}).")
+    if text == "SKIP":
+        raise NothingToSummarize("Claude found nothing to summarize for this period.")
+    return text
+
+
 def generate_digest(
     session: Session,
     period_start: date,
@@ -85,36 +116,13 @@ def generate_digest(
     content = gather_week_content(session, period_start, period_end)
 
     if not content:
-        raise ValueError("No published content found for this period — skipping digest.")
+        raise NothingToSummarize("No themes were published in this period.")
 
-    api_key = os.getenv("ANTHROPIC_API_KEY")
-    if not api_key:
-        raise ValueError("ANTHROPIC_API_KEY is not set")
-    client = anthropic.Anthropic(api_key=api_key)
-
-    # Generate the prose
-    try:
-        summary_response = client.messages.create(
-            model="claude-sonnet-4-20250514",
-            max_tokens=300,
-            system=SYSTEM_PROMPT,
-            messages=[
-                {
-                    "role": "user",
-                    "content": f"Here's what was published on crumb.blog this week "
-                    f"({period_start.isoformat()} to {period_end.isoformat()}):\n\n{content}",
-                }
-            ],
-        )
-    except anthropic.APIError as e:
-        raise ValueError(f"Anthropic API error during digest generation: {e}")
-
-    if not summary_response.content:
-        raise ValueError("Anthropic returned an empty response for digest prose.")
-    summary_md = summary_response.content[0].text
-
-    if summary_md.strip() == "SKIP":
-        raise ValueError("Claude determined there's not enough content for a digest this week.")
+    summary_md = _write_summary(
+        SYSTEM_PROMPT,
+        f"Here's what was published on crumb.blog this week "
+        f"({period_start.isoformat()} to {period_end.isoformat()}):\n\n{content}",
+    )
 
     digest = Digest(
         title=f"Week of {period_start.isoformat()}",
@@ -205,38 +213,15 @@ def generate_monthly_digest(
     content = gather_month_content(session, period_start, period_end)
 
     if not content:
-        raise ValueError("No published content found for this month — skipping digest.")
-
-    api_key = os.getenv("ANTHROPIC_API_KEY")
-    if not api_key:
-        raise ValueError("ANTHROPIC_API_KEY is not set")
-    client = anthropic.Anthropic(api_key=api_key)
+        raise NothingToSummarize("No themes were published in this month.")
 
     month_name = period_start.strftime("%B %Y")
-
-    try:
-        summary_response = client.messages.create(
-            model="claude-sonnet-4-20250514",
-            max_tokens=500,
-            system=MONTHLY_SYSTEM_PROMPT,
-            messages=[
-                {
-                    "role": "user",
-                    "content": f"Here are the weekly summaries from crumb.blog for "
-                    f"{month_name} ({period_start.isoformat()} to {period_end.isoformat()}):"
-                    f"\n\n{content}",
-                }
-            ],
-        )
-    except anthropic.APIError as e:
-        raise ValueError(f"Anthropic API error during monthly digest generation: {e}")
-
-    if not summary_response.content:
-        raise ValueError("Anthropic returned an empty response for monthly digest.")
-    summary_md = summary_response.content[0].text
-
-    if summary_md.strip() == "SKIP":
-        raise ValueError("Claude determined there's not enough content for a monthly digest.")
+    summary_md = _write_summary(
+        MONTHLY_SYSTEM_PROMPT,
+        f"Here are the weekly summaries from crumb.blog for "
+        f"{month_name} ({period_start.isoformat()} to {period_end.isoformat()}):"
+        f"\n\n{content}",
+    )
 
     digest = Digest(
         title=month_name,

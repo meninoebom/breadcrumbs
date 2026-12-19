@@ -9,6 +9,7 @@ import {
 import { QueryClientProvider } from "@tanstack/react-query"
 import { Search, PenLine, LogOut, Plus } from "lucide-react"
 import type { StreamSearch } from "@/lib/types"
+import { useDigestFailures } from "@/hooks/use-digest-failures"
 import { isAuthenticated, logout } from "@/lib/auth"
 import { queryClient } from "@/lib/query-client"
 import { cn } from "@/lib/utils"
@@ -138,6 +139,7 @@ function WriterNav() {
   const onDigests = useRouterState({
     select: (s) => s.location.pathname.startsWith("/writer/digests"),
   })
+  const failureCount = useDigestFailures().length
 
   return (
     <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-5 gap-y-1">
@@ -163,6 +165,11 @@ function WriterNav() {
           className={cn(WRITER_LINK, onDigests && "font-medium text-foreground")}
         >
           Digests
+          {failureCount > 0 && (
+            <span className="ml-1.5 font-medium text-destructive">
+              {failureCount} failed
+            </span>
+          )}
         </Link>
         <Link to="/" search={{}} className={cn(WRITER_LINK, "ml-auto md:ml-0")}>
           View site
