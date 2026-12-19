@@ -22,10 +22,10 @@ export function DigestNav({ digests }: { digests: DigestPublic[] }) {
 
   return (
     <div>
-      <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground/60 mb-3">
+      <h2 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-3">
         Monthly Digests
-      </h3>
-      <nav className="flex flex-col gap-1">
+      </h2>
+      <nav aria-label="Monthly digests" className="flex flex-col gap-1">
         {monthly.map((digest) => {
           const monthKey = digest.period_start.slice(0, 7) // YYYY-MM
           return (
@@ -39,6 +39,7 @@ export function DigestNav({ digests }: { digests: DigestPublic[] }) {
                 navigate({
                   to: "/",
                   search: { open: monthKey },
+                  resetScroll: false,
                 }).then(() => {
                   requestAnimationFrame(() => {
                     const target =
@@ -48,7 +49,7 @@ export function DigestNav({ digests }: { digests: DigestPublic[] }) {
                   })
                 })
               }}
-              className="text-sm text-muted-foreground/70 hover:text-foreground transition-colors"
+              className="text-sm text-muted-foreground hover:text-foreground transition-colors md:py-0.5"
             >
               {formatMonthLabel(digest.period_start)}
             </a>

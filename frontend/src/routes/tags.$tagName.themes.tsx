@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { useQuery } from "@tanstack/react-query"
+import { EmptyResults } from "@/components/empty-results"
+import { LoadError } from "@/components/load-error"
 import { ThemeSection } from "@/components/theme-section"
 import { StreamSkeleton } from "@/components/stream-skeleton"
 import { fetchThemes } from "@/lib/api"
@@ -11,7 +13,7 @@ export const Route = createFileRoute("/tags/$tagName/themes")({
 function TagThemesPage() {
   const { tagName } = Route.useParams()
 
-  const { data: themes, isLoading, error } = useQuery({
+  const { data: themes, isLoading, error, refetch } = useQuery({
     queryKey: ["themes", { visibility: "published", tag: tagName }],
     queryFn: () => fetchThemes({ visibility: "published", tag: tagName }),
   })
@@ -21,7 +23,7 @@ function TagThemesPage() {
       <div className="flex items-center gap-3">
         <Link
           to="/"
-          className="text-sm text-muted-foreground hover:text-foreground no-underline"
+          className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground no-underline md:min-h-0"
         >
           &larr; All themes
         </Link>
@@ -32,10 +34,15 @@ function TagThemesPage() {
 
       {isLoading && <StreamSkeleton />}
 
-      {error && <p className="text-destructive">Error: {error.message}</p>}
+      {error && !themes && (
+        <LoadError
+          message="Couldn't load the breadcrumbs."
+          onRetry={refetch}
+        />
+      )}
 
       {themes && themes.length === 0 && (
-        <p className="text-muted-foreground">No themes found for this tag.</p>
+        <EmptyResults />
       )}
 
       {themes &&

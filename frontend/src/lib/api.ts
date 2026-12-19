@@ -29,6 +29,18 @@ export interface ThemeSearchParams {
   offset?: number
 }
 
+export class ApiError extends Error {
+  readonly status: number
+
+  constructor(message: string, status: number, options?: ErrorOptions) {
+    super(message, options)
+    this.status = status
+  }
+}
+
+const UNREACHABLE =
+  "Couldn't reach Breadcrumbs. Check your connection and try again."
+
 async function apiFetch<T>(url: string, label: string): Promise<T> {
   const token = getToken()
   let res: Response
@@ -38,16 +50,13 @@ async function apiFetch<T>(url: string, label: string): Promise<T> {
       token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
     )
   } catch (err) {
-    throw new Error(
-      "Cannot reach the API. Is the backend running? (uv run dev)",
-      { cause: err },
-    )
+    throw new Error(UNREACHABLE, { cause: err })
   }
   if (!res.ok) {
     if (res.status === 401) {
       clearToken()
       window.location.href = "/login"
-      throw new Error("Your session expired. Log in again.")
+      throw new ApiError("Your session expired. Log in again.", 401)
     }
     let detail = ""
     try {
@@ -59,8 +68,9 @@ async function apiFetch<T>(url: string, label: string): Promise<T> {
     } catch {
       // Response body wasn't JSON — status code is still useful
     }
-    throw new Error(
+    throw new ApiError(
       `Failed to fetch ${label} (${res.status})${detail ? `: ${detail}` : ""}`,
+      res.status,
     )
   }
   return res.json()
@@ -120,10 +130,7 @@ async function apiMutate<T = void>(
       body: body ? JSON.stringify(body) : undefined,
     })
   } catch (err) {
-    throw new Error(
-      "Cannot reach the API. Is the backend running? (uv run dev)",
-      { cause: err },
-    )
+    throw new Error(UNREACHABLE, { cause: err })
   }
   if (!res.ok) {
     if (res.status === 401) {
@@ -304,7 +311,7 @@ export async function uploadImage(file: File): Promise<{ url: string }> {
       body: formData,
     })
   } catch (err) {
-    throw new Error("Cannot reach the API. Is the backend running? (uv run dev)", { cause: err })
+    throw new Error(UNREACHABLE, { cause: err })
   }
   if (!res.ok) {
     if (res.status === 401) {

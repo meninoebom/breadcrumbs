@@ -53,7 +53,7 @@ export function SubscribeWidget() {
       {status === "error" && (
         <p className="text-xs text-destructive">{errorMsg}</p>
       )}
-      <p className="text-xs text-muted-foreground/60">
+      <p className="text-xs text-muted-foreground">
         No tracking. Unsubscribe anytime.
       </p>
     </div>

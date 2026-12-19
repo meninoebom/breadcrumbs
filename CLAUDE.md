@@ -202,13 +202,13 @@ If yes, update this CLAUDE.md with the pattern or gotcha — don't wait to be as
 - **Theme creation:** Writers create themes as containers for related breadcrumbs
 - **Breadcrumb authoring:** Add small individual thought atoms (breadcrumbs) to themes
 - **Tag-based organization:** Tags applied at theme level for filtering and discovery
-- **Tag usage gradient:** Tags sorted by usage with 5-tier opacity gradient showing relative popularity
+- **Tag usage gradient:** Tags shaded in 5 tiers by how often they are used
 - **Tag chip input:** Typeahead suggestions, comma/Enter to commit, visual chips distinguishing existing vs new tags
-- **Tag drag-to-reorder:** Authenticated writers drag tags in sidebar (desktop) or mobile pill strip to set custom server-side order; `position` int column on Tag; `PATCH /api/tags/reorder` (auth-required); sort cycles custom → usage → alpha; order persists across devices
+- **Tag drag-to-reorder:** Authenticated writers drag tags in sidebar (desktop) or mobile pill strip to set custom server-side order; `position` int column on Tag; `PATCH /api/tags/reorder` (auth-required); order persists across devices; the first 8 tags in this order are the subjects every reader sees
 - **Draft/publish workflow:** Writers can draft themes before publishing to readers
 - **Authenticated editing:** Writers login to see unpublished themes and edit existing ones
 - **Easy to read:** Continuous stream presentation with clear theme boundaries (not traditional blog articles)
-- **Tag browsing:** Readers browse tags in custom (server-side) order with usage/alpha toggle; filter themes by tag
+- **Tag browsing:** Readers see 8 subjects (plus the active tag), with every tag behind "All N tags" where they can be filtered and sorted; filter themes by tag
 - **Search:** Full-text search across theme bodies, breadcrumb content, and tags
 - **Timestamps:** Every breadcrumb has a timestamp
 - **Markdown rendering:** Full markdown support for formatting
@@ -250,6 +250,11 @@ If yes, update this CLAUDE.md with the pattern or gotcha — don't wait to be as
 **Drafts are private at the API, not just in the UI:**
 - Any public GET that returns themes or their breadcrumbs must take `admin: bool = Depends(is_admin)` and hide drafts when it is false. Filtering in the frontend leaked every draft through `/api/themes`.
 - `is_admin` returns 401 for a bad or expired token instead of treating it as anonymous, so an expired session sends the writer to login rather than making drafts vanish.
+
+**Keeping the reader's place in the feed:**
+- The router restores scroll as soon as the route renders, so Back works only because the feed renders at full height from the query cache. Anything that delays feed content on a cached visit (a spinner, a new uncached query, a short `gcTime`) sends the reader to the top.
+- A `navigate` that changes search params but keeps the reader on the feed needs `resetScroll: false`, or it jumps to the top.
+- Links from the feed to a theme pass `state={{ fromFeed: true }}`; "Back to feed" uses it to go back in history instead of loading a fresh feed.
 
 **TanStack Router route tree must be committed:**
 - `frontend/src/routeTree.gen.ts` is auto-generated during `vite dev` when route files change

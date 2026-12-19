@@ -6,10 +6,11 @@ import {
   useNavigate,
   useRouterState,
 } from "@tanstack/react-router"
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { QueryClientProvider } from "@tanstack/react-query"
 import { Search, PenLine, LogOut, Plus } from "lucide-react"
 import type { StreamSearch } from "@/lib/types"
 import { isAuthenticated, logout } from "@/lib/auth"
+import { queryClient } from "@/lib/query-client"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 
@@ -21,23 +22,59 @@ const TanStackRouterDevtools = import.meta.env.PROD
       })),
     )
 
-const queryClient = new QueryClient()
-
 export const Route = createRootRoute({
   component: RootLayout,
+  notFoundComponent: NotFound,
   errorComponent: ({ error }) => (
     <div className="min-h-screen flex items-center justify-center bg-background text-foreground p-8">
       <div className="max-w-md space-y-4">
-        <h1 className="text-xl font-bold text-destructive">
-          Something went wrong
-        </h1>
-        <pre className="text-sm bg-muted p-4 rounded overflow-auto">
-          {error.message}
-        </pre>
+        <h1 className="text-xl font-bold">Something went wrong</h1>
+        <p>This page couldn&apos;t be shown. Reloading usually fixes it.</p>
+        <Button onClick={() => window.location.reload()}>Reload the page</Button>
+        {import.meta.env.DEV && (
+          <pre className="text-sm bg-muted p-4 rounded overflow-auto">
+            {error.message}
+          </pre>
+        )}
       </div>
     </div>
   ),
 })
+
+function NotFound() {
+  return (
+    <div className="space-y-4 py-12 text-center">
+      <h1 className="text-xl font-semibold">There is no path here.</h1>
+      <p className="text-muted-foreground">
+        This page doesn&apos;t exist, or it has moved.
+      </p>
+      <Link
+        to="/"
+        search={{}}
+        className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+      >
+        Go to the feed
+      </Link>
+    </div>
+  )
+}
+
+function SkipLink() {
+  return (
+    <a
+      href="#main"
+      onClick={(e) => {
+        e.preventDefault()
+        const target =
+          document.getElementById("feed") ?? document.getElementById("main")
+        target?.focus()
+      }}
+      className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-foreground focus:px-4 focus:py-2 focus:text-sm focus:text-background"
+    >
+      Skip to content
+    </a>
+  )
+}
 
 function SearchBar() {
   const navigate = useNavigate()
@@ -67,10 +104,11 @@ function SearchBar() {
       <input
         key={currentQ}
         name="q"
-        type="text"
+        type="search"
+        aria-label="Search breadcrumbs"
         defaultValue={currentQ}
         placeholder="Search..."
-        className="h-8 w-full md:w-48 rounded-md border bg-background pl-8 pr-3 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+        className="h-11 w-full rounded-md border bg-background pl-8 pr-3 text-base md:h-8 md:w-48 md:text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
       />
     </form>
   )
@@ -141,17 +179,25 @@ function WriterNav() {
   )
 }
 
+const READER_LINK =
+  "inline-flex min-h-11 items-center gap-1.5 px-1 text-sm text-muted-foreground hover:text-foreground no-underline md:min-h-8"
+
 function ReaderNav() {
+  const onFeed = useRouterState({ select: (s) => s.location.pathname === "/" })
+  const SiteName = onFeed ? "h1" : "div"
+
   return (
     <div className="mx-auto max-w-5xl flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
       <div>
-        <Link
-          to="/"
-          search={{}}
-          className="text-2xl font-bold no-underline text-foreground"
-        >
-          Breadcrumbs
-        </Link>
+        <SiteName>
+          <Link
+            to="/"
+            search={{}}
+            className="text-2xl font-bold no-underline text-foreground"
+          >
+            Breadcrumbs
+          </Link>
+        </SiteName>
         <p className="text-sm italic text-muted-foreground hidden md:block">
           Traveler, there is no path. The path is made by walking.
         </p>
@@ -160,7 +206,7 @@ function ReaderNav() {
         <SearchBar />
         <Link
           to="/about"
-          className="text-sm text-muted-foreground hover:text-foreground no-underline"
+          className={READER_LINK}
         >
           About
         </Link>
@@ -168,7 +214,7 @@ function ReaderNav() {
           <>
             <Link
               to="/writer"
-              className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground no-underline"
+              className={READER_LINK}
             >
               <PenLine className="size-4" />
               Write
@@ -178,7 +224,7 @@ function ReaderNav() {
         ) : (
           <Link
             to="/login"
-            className="text-sm text-muted-foreground hover:text-foreground no-underline"
+            className={READER_LINK}
           >
             Login
           </Link>
@@ -196,19 +242,24 @@ function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <div className="min-h-screen bg-background text-foreground">
+        <SkipLink />
         <header
           className={cn("border-b px-4 md:px-6", isWriterRoute ? "py-3" : "py-4")}
         >
           {isWriterRoute ? <WriterNav /> : <ReaderNav />}
         </header>
         {isWriterRoute ? (
-          <main className="px-4 py-6 md:px-6">
+          <main id="main" tabIndex={-1} className="px-4 py-6 outline-none md:px-6">
             <div className="mx-auto max-w-5xl">
               <Outlet />
             </div>
           </main>
         ) : (
-          <main className="mx-auto max-w-5xl px-4 py-6 md:px-6 md:py-8">
+          <main
+            id="main"
+            tabIndex={-1}
+            className="mx-auto max-w-5xl outline-none px-4 py-6 md:px-6 md:py-8"
+          >
             <Outlet />
           </main>
         )}

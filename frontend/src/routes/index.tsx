@@ -7,6 +7,8 @@ import { StreamSkeleton } from "@/components/stream-skeleton"
 import { WeeklySummary } from "@/components/weekly-summary"
 import { CollapsedMonthCard } from "@/components/collapsed-month-card"
 import { DigestNav } from "@/components/digest-nav"
+import { EmptyResults } from "@/components/empty-results"
+import { LoadError } from "@/components/load-error"
 import { fetchDigests, fetchMonths, fetchThemes } from "@/lib/api"
 import { buildFeed } from "@/lib/feed"
 import type { MonthSummary, StreamSearch } from "@/lib/types"
@@ -51,11 +53,12 @@ function ReaderStream() {
   const navigate = useNavigate()
   const isFiltered = Boolean(tag || q)
 
-  const { data: months } = useQuery({
+  const monthsQuery = useQuery({
     queryKey: ["months"],
     queryFn: () => fetchMonths(),
     enabled: !isFiltered,
   })
+  const months = monthsQuery.data
 
   // `since` depends on the months response: expanded feed starts on the
   // first day after the newest collapsed month. Wait for months before
@@ -63,7 +66,7 @@ function ReaderStream() {
   // ignores the window entirely).
   const since = months === undefined ? undefined : expandedSinceDate(months)
 
-  const { data: themes, isLoading, error } = useQuery({
+  const themesQuery = useQuery({
     queryKey: isFiltered
       ? ["themes", { visibility: "published", tag, q }]
       : ["themes", { visibility: "published", since }],
@@ -75,6 +78,8 @@ function ReaderStream() {
       ),
     enabled: isFiltered || since !== undefined,
   })
+  const themes = themesQuery.data
+  const failedQuery = [monthsQuery, themesQuery].find((q) => q.isError && !q.data)
 
   const { data: digests } = useQuery({
     queryKey: ["digests"],
@@ -98,6 +103,8 @@ function ReaderStream() {
         ...prev,
         open: next.size === 0 ? undefined : Array.from(next).join(","),
       }),
+      replace: true,
+      resetScroll: false,
     })
   }
 
@@ -109,20 +116,29 @@ function ReaderStream() {
 
       <aside className="hidden md:block w-40 shrink-0 sticky top-8 self-start space-y-6">
         <div>
-          <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground/60 mb-3">
+          <h2 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-3">
             Tags
-          </h3>
+          </h2>
           <TagBar activeTag={tag} />
         </div>
         <DigestNav digests={digests ?? []} />
       </aside>
 
-      <div className="flex-1 min-w-0 space-y-6">
+      <div
+        id="feed"
+        tabIndex={-1}
+        className="flex-1 min-w-0 space-y-6 outline-none"
+      >
         {isFiltered && <ActiveFilters tag={tag} q={q} />}
 
-        {isLoading && <StreamSkeleton />}
+        {!themes && !failedQuery && <StreamSkeleton />}
 
-        {error && <p className="text-destructive">Error: {error.message}</p>}
+        {failedQuery && (
+          <LoadError
+            message="Couldn't load the breadcrumbs."
+            onRetry={failedQuery.refetch}
+          />
+        )}
 
         {themes && themes.length === 0 && !isFiltered && (!months || months.length === 0) && (
           <div className="py-12 text-center space-y-2">
@@ -132,13 +148,7 @@ function ReaderStream() {
           </div>
         )}
 
-        {themes && themes.length === 0 && isFiltered && (
-          <div className="py-12 text-center space-y-2">
-            <p className="text-muted-foreground italic">
-              No breadcrumbs along this path.
-            </p>
-          </div>
-        )}
+        {themes && themes.length === 0 && isFiltered && <EmptyResults />}
 
         {feed.length > 0 && (
           <div className="space-y-10">
@@ -186,33 +196,36 @@ function monthKey(m: MonthSummary): string {
   return `${m.year}-${String(m.month).padStart(2, "0")}`
 }
 
+const FILTER_CHIP =
+  "inline-flex min-h-11 items-center gap-2 rounded-md bg-secondary px-3 no-underline hover:text-foreground md:min-h-7 md:px-2"
+
 function ActiveFilters({ tag, q }: { tag?: string; q?: string }) {
   return (
-    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
       <span>Showing:</span>
       {tag && (
-        <span className="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5">
+        <Link
+          to="/"
+          search={(prev: StreamSearch) => ({ q: prev.q })}
+          activeOptions={{ exact: true }}
+          aria-label={`Remove tag filter: ${tag}`}
+          className={FILTER_CHIP}
+        >
           tag: {tag}
-          <Link
-            to="/"
-            search={(prev: StreamSearch) => ({ q: prev.q })}
-            className="hover:text-foreground p-1"
-          >
-            <X className="size-3" />
-          </Link>
-        </span>
+          <X className="size-3" />
+        </Link>
       )}
       {q && (
-        <span className="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5">
+        <Link
+          to="/"
+          search={(prev: StreamSearch) => ({ tag: prev.tag })}
+          activeOptions={{ exact: true }}
+          aria-label={`Remove search: ${q}`}
+          className={FILTER_CHIP}
+        >
           search: &ldquo;{q}&rdquo;
-          <Link
-            to="/"
-            search={(prev: StreamSearch) => ({ tag: prev.tag })}
-            className="hover:text-foreground p-1"
-          >
-            <X className="size-3" />
-          </Link>
-        </span>
+          <X className="size-3" />
+        </Link>
       )}
     </div>
   )
