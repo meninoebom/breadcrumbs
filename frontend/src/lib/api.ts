@@ -147,8 +147,9 @@ async function apiMutate<T = void>(
     } catch {
       // Response body wasn't JSON
     }
-    throw new Error(
+    throw new ApiError(
       `Failed to ${label} (${res.status})${detail ? `: ${detail}` : ""}`,
+      res.status,
     )
   }
   if (res.status === 204) return undefined as T
@@ -372,6 +373,20 @@ export function subscribe(email: string): Promise<{ message: string }> {
     method: "POST",
     body: { email },
     label: "subscribe",
+  })
+}
+
+export function confirmSubscription(token: string): Promise<{ message: string }> {
+  return apiMutate(`/api/subscribers/confirm${buildQueryString({ token })}`, {
+    method: "POST",
+    label: "confirm",
+  })
+}
+
+export function unsubscribe(token: string): Promise<{ message: string }> {
+  return apiMutate(`/api/subscribers/unsubscribe${buildQueryString({ token })}`, {
+    method: "POST",
+    label: "unsubscribe",
   })
 }
 

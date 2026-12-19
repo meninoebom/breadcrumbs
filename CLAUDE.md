@@ -93,6 +93,8 @@ bullet (with a new `as of` date) whenever a plan or service changes.
 - **Replicate** — Flux Schnell for theme cover images. Usage-metered, ~$0.012 per
   grid-of-4 generation (~$0.0125 incl. the Haiku prompt call); only on writer click
   (as of 2026-10). See `docs/theme-images.md`.
+- **Resend** — signup and summary emails from crumb.blog. Free plan, shared with other
+  projects: 3 domains, 100 emails a day, 3,000 a month (as of 2026-12).
 - **Free at this scale:** GitHub Actions (CI + deploy), and the Telegram agent runs on
   Brandon's home Mac via launchd (no paid host).
 

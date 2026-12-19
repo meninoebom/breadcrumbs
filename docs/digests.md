@@ -51,6 +51,10 @@
 ## Email subscriptions (modular, can be removed)
 - `SubscribeWidget` (double opt-in) ends the feed and each theme page, but not filtered views
 - Sending needs both a working `RESEND_API_KEY` and crumb.blog verified in Resend (DNS is at Porkbun). Check with a test send (`POST /api/digests/{id}/send-test`), which returns Resend's reason when it fails
+- Signups send at most one confirmation per address and 30 in total per day, because anyone can type in anyone's address. The Resend quota (100 a day) is shared with other projects
+- Confirm and unsubscribe are POSTs behind a button, so mail scanners that open links don't trigger them
+- Each email is recorded as it goes out. A failed send leaves the digest unsent, and "Send to Subscribers" emails only the readers who were missed. An interrupted Tuesday run stays a draft and resumes the next Tuesday
+- A digest published by hand before Tuesday is not emailed until someone clicks "Send to Subscribers"
 - Resend for delivery (RESEND_API_KEY env var)
 - Emails contain the short summary + link to homepage
 - Subscriber flow is fully independent of summary display

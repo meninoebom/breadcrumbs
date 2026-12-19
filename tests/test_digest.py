@@ -416,7 +416,7 @@ def test_confirm_subscription(client, session):
     sub = _make_subscriber(session, confirmed=False)
     session.commit()
 
-    resp = client.get(f"/api/subscribers/confirm?token={sub.confirmation_token}")
+    resp = client.post(f"/api/subscribers/confirm?token={sub.confirmation_token}")
     assert resp.status_code == 200
     assert "confirmed" in resp.json()["message"].lower()
 
@@ -425,7 +425,7 @@ def test_confirm_subscription(client, session):
 
 
 def test_confirm_invalid_token(client):
-    resp = client.get("/api/subscribers/confirm?token=bogus")
+    resp = client.post("/api/subscribers/confirm?token=bogus")
     assert resp.status_code == 404
 
 
@@ -433,7 +433,7 @@ def test_confirm_idempotent(client, session):
     sub = _make_subscriber(session, confirmed=True)
     session.commit()
 
-    resp = client.get(f"/api/subscribers/confirm?token={sub.confirmation_token}")
+    resp = client.post(f"/api/subscribers/confirm?token={sub.confirmation_token}")
     assert resp.status_code == 200
 
 
@@ -441,7 +441,7 @@ def test_unsubscribe(client, session):
     sub = _make_subscriber(session, confirmed=True)
     session.commit()
 
-    resp = client.get(f"/api/subscribers/unsubscribe?token={sub.unsubscribe_token}")
+    resp = client.post(f"/api/subscribers/unsubscribe?token={sub.unsubscribe_token}")
     assert resp.status_code == 200
     assert "unsubscribed" in resp.json()["message"].lower()
 
@@ -450,7 +450,7 @@ def test_unsubscribe(client, session):
 
 
 def test_unsubscribe_invalid_token(client):
-    resp = client.get("/api/subscribers/unsubscribe?token=bogus")
+    resp = client.post("/api/subscribers/unsubscribe?token=bogus")
     assert resp.status_code == 404
 
 
@@ -458,8 +458,84 @@ def test_unsubscribe_idempotent(client, session):
     sub = _make_subscriber(session, confirmed=True, unsubscribed=True)
     session.commit()
 
-    resp = client.get(f"/api/subscribers/unsubscribe?token={sub.unsubscribe_token}")
+    resp = client.post(f"/api/subscribers/unsubscribe?token={sub.unsubscribe_token}")
     assert resp.status_code == 200
+
+
+def _subscribe(client, email):
+    return client.post("/api/subscribers/subscribe", json={"email": email})
+
+
+@patch("app.digest.routes.send_confirmation_email")
+def test_repeat_signups_send_one_confirmation(mock_email, client):
+    responses = [_subscribe(client, "stranger@example.com") for _ in range(5)]
+    assert {r.status_code for r in responses} == {200}
+    mock_email.assert_called_once()
+
+
+@patch("app.digest.routes.MAX_CONFIRMATIONS_PER_WINDOW", 2)
+@patch("app.digest.routes.send_confirmation_email")
+def test_signups_stop_at_the_daily_limit(mock_email, client):
+    codes = [_subscribe(client, f"r{i}@example.com").status_code for i in range(3)]
+    assert codes == [200, 200, 429]
+    assert mock_email.call_count == 2
+
+
+@patch("app.digest.routes.send_confirmation_email")
+def test_reader_can_unsubscribe_and_return_the_same_day(mock_email, client, session):
+    _subscribe(client, "back@example.com")
+    sub = session.exec(select(Subscriber)).one()
+    old_link = f"/api/subscribers/confirm?token={sub.confirmation_token}"
+    client.post(old_link)
+    client.post(f"/api/subscribers/unsubscribe?token={sub.unsubscribe_token}")
+    assert client.post(old_link).status_code == 410
+
+    _subscribe(client, "back@example.com")
+    assert mock_email.call_count == 2
+    session.refresh(sub)
+    client.post(f"/api/subscribers/confirm?token={sub.confirmation_token}")
+    session.refresh(sub)
+    assert sub.is_active
+
+
+@patch("app.digest.send._send_one")
+def test_a_failed_send_can_be_repeated(mock_send_one, client, session):
+    d = _make_digest(session, status=DigestStatus.published)
+    _make_subscriber(session, email="a@example.com")
+    _make_subscriber(session, email="b@example.com")
+    session.commit()
+    url = f"/api/digests/{d.id}/send"
+
+    mock_send_one.side_effect = [None, Exception("refused")]
+    assert client.post(url).json() == {"sent": 1, "failed": 1, "skipped": 0}
+    mock_send_one.side_effect = None
+    assert client.post(url).json() == {"sent": 1, "failed": 0, "skipped": 1}
+    assert [c.kwargs["email"] for c in mock_send_one.call_args_list] == [
+        "a@example.com", "b@example.com", "b@example.com",
+    ]
+    session.refresh(d)
+    assert d.status == DigestStatus.sent
+
+
+@patch("app.digest.send._send_one")
+def test_an_interrupted_tuesday_run_resumes(mock_send_one, session, monkeypatch):
+    from app import scheduler
+
+    monkeypatch.setattr(scheduler, "engine", session.get_bind())
+    _make_digest(session)
+    _make_subscriber(session, email="a@example.com")
+    _make_subscriber(session, email="b@example.com")
+    session.commit()
+
+    mock_send_one.side_effect = [None, KeyboardInterrupt]
+    with pytest.raises(KeyboardInterrupt):
+        scheduler.scheduled_publish_and_send()
+    mock_send_one.reset_mock(side_effect=True)
+    scheduler.scheduled_publish_and_send()
+
+    assert [c.kwargs["email"] for c in mock_send_one.call_args_list] == ["b@example.com"]
+    session.expire_all()
+    assert session.exec(select(Digest)).one().status == DigestStatus.sent
 
 
 # ── cron endpoint ────────────────────────────────────────────────────

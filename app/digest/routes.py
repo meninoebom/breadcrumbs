@@ -4,7 +4,7 @@ import hmac
 import logging
 import os
 import secrets
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -239,6 +239,11 @@ class SubscribeResponse(BaseModel):
     message: str
 
 
+CONFIRMATION_WINDOW = timedelta(days=1)
+MAX_CONFIRMATIONS_PER_WINDOW = 30
+CHECK_INBOX = "Check your inbox for a link to confirm. It may be in spam."
+
+
 @subscriber_router.post("/subscribe", response_model=SubscribeResponse)
 def subscribe(
     req: SubscribeRequest,
@@ -247,54 +252,49 @@ def subscribe(
     """Subscribe an email. Sends confirmation link (double opt-in)."""
     email = req.email.lower().strip()
 
-    existing = session.exec(
+    subscriber = session.exec(
         select(Subscriber).where(Subscriber.email == email)
     ).first()
+    if subscriber and subscriber.is_active:
+        return SubscribeResponse(message="Already subscribed.")
 
-    if existing:
-        if existing.is_active:
-            return SubscribeResponse(message="Already subscribed.")
-        if existing.unsubscribed_at:
-            # Re-subscribe: reset state and send new confirmation.
-            # Send email BEFORE committing state change so a Resend failure
-            # doesn't leave the subscriber in a corrupted state.
-            new_token = secrets.token_urlsafe(48)
-            try:
-                send_confirmation_email(email, new_token)
-            except Exception:
-                logger.error("Failed to send confirmation to %s", email, exc_info=True)
-                raise HTTPException(status_code=502, detail="Could not send confirmation email. Please try again.")
-            existing.unsubscribed_at = None
-            existing.confirmed_at = None
-            existing.confirmation_token = new_token
-            session.add(existing)
-            session.flush()
-            return SubscribeResponse(message="Check your inbox.")
-        # Not yet confirmed — resend
-        try:
-            send_confirmation_email(email, existing.confirmation_token)
-        except Exception:
-            logger.error("Failed to resend confirmation to %s", email, exc_info=True)
-            raise HTTPException(status_code=502, detail="Could not send confirmation email. Please try again.")
-        return SubscribeResponse(message="Check your inbox.")
+    # Anyone can type in anyone's address, so limit what a stranger can send.
+    recently_sent = session.exec(
+        select(Subscriber.email).where(
+            col(Subscriber.confirmation_sent_at)
+            >= datetime.now(timezone.utc) - CONFIRMATION_WINDOW
+        )
+    ).all()
+    if email in recently_sent:
+        return SubscribeResponse(message=CHECK_INBOX)
+    if len(recently_sent) >= MAX_CONFIRMATIONS_PER_WINDOW:
+        logger.error("Signup limit reached: %d confirmations in a day", len(recently_sent))
+        raise HTTPException(status_code=429, detail="Too many signups today. Please try again tomorrow.")
 
-    subscriber = Subscriber(
-        email=email,
-        confirmation_token=secrets.token_urlsafe(48),
-        unsubscribe_token=secrets.token_urlsafe(48),
-    )
+    if not subscriber:
+        subscriber = Subscriber(
+            email=email,
+            confirmation_token=secrets.token_urlsafe(48),
+            unsubscribe_token=secrets.token_urlsafe(48),
+        )
+    elif subscriber.unsubscribed_at:
+        subscriber.unsubscribed_at = None
+        subscriber.confirmed_at = None
+        subscriber.confirmation_token = secrets.token_urlsafe(48)
+    subscriber.confirmation_sent_at = datetime.now(timezone.utc)
     session.add(subscriber)
     session.flush()
 
     try:
         send_confirmation_email(email, subscriber.confirmation_token)
     except Exception:
+        # get_session rolls back when the request raises, undoing the changes above.
         logger.error("Failed to send confirmation to %s", email, exc_info=True)
         raise HTTPException(status_code=502, detail="Could not send confirmation email. Please try again.")
-    return SubscribeResponse(message="Check your inbox.")
+    return SubscribeResponse(message=CHECK_INBOX)
 
 
-@subscriber_router.get("/confirm", response_model=SubscribeResponse)
+@subscriber_router.post("/confirm", response_model=SubscribeResponse)
 def confirm_subscription(
     token: str = Query(...),
     session: Session = Depends(get_session),
@@ -307,15 +307,18 @@ def confirm_subscription(
     if not subscriber:
         raise HTTPException(status_code=404, detail="Invalid or expired confirmation link.")
 
+    if subscriber.unsubscribed_at:
+        raise HTTPException(status_code=410, detail="You unsubscribed after this link was sent. Sign up again to get a new one.")
+
     if not subscriber.is_confirmed:
         subscriber.confirmed_at = datetime.now(timezone.utc)
         session.add(subscriber)
         session.flush()
 
-    return SubscribeResponse(message="Confirmed! You'll receive the next weekly digest.")
+    return SubscribeResponse(message="Confirmed! You'll get the next summary.")
 
 
-@subscriber_router.get("/unsubscribe", response_model=SubscribeResponse)
+@subscriber_router.post("/unsubscribe", response_model=SubscribeResponse)
 def unsubscribe(
     token: str = Query(...),
     session: Session = Depends(get_session),
@@ -330,6 +333,7 @@ def unsubscribe(
 
     if not subscriber.unsubscribed_at:
         subscriber.unsubscribed_at = datetime.now(timezone.utc)
+        subscriber.confirmation_sent_at = None
         session.add(subscriber)
         session.flush()
 

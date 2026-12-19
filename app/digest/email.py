@@ -54,6 +54,7 @@ def send_digest_email(
     digest_title: str,
     digest_html: str,
     digest_id: int,
+    idempotency_key: str | None = None,
 ) -> None:
     """Send a published digest to a confirmed subscriber."""
     _ensure_api_key()
@@ -75,8 +76,8 @@ def send_digest_email(
     </a>
   </p>
   <p style="font-size: 12px; color: #999;">
-    You subscribed to weekly summaries from crumb.blog.<br />
+    You subscribed to summaries from crumb.blog.<br />
     <a href="{unsub_url}" style="color: #999;">Unsubscribe</a>
   </p>
 </div>""",
-    })
+    }, {"idempotency_key": idempotency_key} if idempotency_key else None)
