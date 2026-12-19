@@ -89,9 +89,9 @@ A missing R2 var returns a clean 500 "Storage is misconfigured"; without this gu
 
 Per generation (click on the Generate button):
 
-- Claude Haiku 4.5: ~$0.0005 (~200 input tokens + ~60 output tokens)
+- Claude Haiku 5.5: ~$0.0002 (~700 input tokens + ~150 output tokens, measured 2026-12)
 - Flux Schnell grid-of-4: ~$0.012
-- **Total: ~$0.0125, ~6–10 seconds**
+- **Total: ~$0.012, ~6–10 seconds**
 
 Iteration is cheap. Budget 20–50 generations while tuning the visualizer prompt or style suffix.
 

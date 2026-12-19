@@ -13,11 +13,21 @@ _SYSTEM_PROMPT = """\
 You suggest concise, reusable tags for blog themes.
 
 Rules:
-- Return 3–5 tags as a JSON object: {"tags": ["tag-one", "tag-two"]}
+- Suggest 3–5 tags
 - Prefer existing tags when they fit; only invent new ones when needed
 - Tags should be lowercase words or short phrases (e.g. "deep-work", "identity")
-- Return ONLY the JSON object — no explanation, no markdown
 """
+
+_REPLY_SCHEMA = {
+    "type": "object",
+    "properties": {"tags": {"type": "array", "items": {"type": "string"}, "minItems": 1}},
+    "required": ["tags"],
+    "additionalProperties": False,
+}
+
+
+class TagSuggestionError(RuntimeError):
+    """Claude could not suggest tags for this theme."""
 
 
 def suggest_tags(theme_body: str, existing_tag_names: list[str]) -> list[str]:
@@ -31,26 +41,30 @@ def suggest_tags(theme_body: str, existing_tag_names: list[str]) -> list[str]:
         else ""
     )
 
-    response = client.messages.create(
-        model="claude-haiku-4-5-20251001",
-        max_tokens=150,
-        system=_SYSTEM_PROMPT,
-        messages=[
-            {
-                "role": "user",
-                "content": f"Theme content:\n\n{theme_body}{existing_context}",
-            }
-        ],
-    )
+    try:
+        response = client.messages.create(
+            model="claude-haiku-5-5",
+            max_tokens=2000,
+            output_config={
+                "effort": "low",
+                "format": {"type": "json_schema", "schema": _REPLY_SCHEMA},
+            },
+            system=_SYSTEM_PROMPT,
+            messages=[
+                {
+                    "role": "user",
+                    "content": f"Theme content:\n\n{theme_body}{existing_context}",
+                }
+            ],
+        )
+    except anthropic.APIError as e:
+        raise TagSuggestionError(str(e)) from e
 
-    raw_text = response.content[0].text
-    data = json.loads(_strip_code_fence(raw_text))
-    raw_tags = data.get("tags", [])
-    return [_normalize(t) for t in raw_tags if t]
+    if response.stop_reason != "end_turn":
+        raise TagSuggestionError(f"Claude stopped before finishing ({response.stop_reason})")
 
-
-def _strip_code_fence(text: str) -> str:
-    return re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip())
+    text = "".join(b.text for b in response.content if b.type == "text")
+    return [_normalize(t) for t in json.loads(text)["tags"] if t]
 
 
 def _normalize(name: str) -> str:

@@ -1,6 +1,7 @@
 """Tests for POST /api/themes/{theme_id}/suggest-tags."""
 
 import json
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -8,12 +9,14 @@ import pytest
 from app.models import Tag, Theme, Visibility
 
 
-def _make_claude_response(tags: list[str]) -> MagicMock:
-    content_block = MagicMock()
-    content_block.text = json.dumps({"tags": tags})
-    msg = MagicMock()
-    msg.content = [content_block]
-    return msg
+def _make_claude_response(tags: list[str], stop_reason: str = "end_turn") -> SimpleNamespace:
+    return SimpleNamespace(
+        content=[
+            SimpleNamespace(type="thinking", thinking=""),
+            SimpleNamespace(type="text", text=json.dumps({"tags": tags})),
+        ],
+        stop_reason=stop_reason,
+    )
 
 
 @pytest.fixture
@@ -72,15 +75,16 @@ def test_suggest_tags_normalizes_raw_output(client, theme):
     assert response.json()["tags"] == ["deep-work", "mind-fullness", "self-care"]
 
 
-def test_suggest_tags_accepts_json_wrapped_in_a_code_fence(client, theme):
-    mock_response = _make_claude_response([])
-    mock_response.content[0].text = '```json\n{"tags": ["ai", "labor"]}\n```'
+@pytest.mark.parametrize("stop_reason", ["max_tokens", "refusal"])
+def test_suggest_tags_returns_503_when_claude_stops_early(client, theme, stop_reason):
+    cut_off = _make_claude_response([], stop_reason=stop_reason)
+    cut_off.content[1].text = '{"tags": ["ai", "la'
     with patch("app.tag_suggester.anthropic.Anthropic") as mock_cls:
-        mock_cls.return_value.messages.create.return_value = mock_response
+        mock_cls.return_value.messages.create.return_value = cut_off
         response = client.post(f"/api/themes/{theme.id}/suggest-tags")
 
-    assert response.status_code == 200
-    assert response.json()["tags"] == ["ai", "labor"]
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Tag suggestion service unavailable"
 
 
 def test_suggest_tags_returns_404_for_missing_theme(client):
