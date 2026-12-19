@@ -101,11 +101,12 @@ def scheduled_publish_and_send():
 
         for digest in drafts:
             try:
-                digest.status = DigestStatus.published
-                session.add(digest)
-                session.flush()
-
+                # Publishing comes last: an interrupted run stays a draft, so the
+                # next one picks it up and emails only the readers it missed.
                 result = send_digest_to_subscribers(session, digest)
+                if digest.status == DigestStatus.draft:
+                    digest.status = DigestStatus.published
+                    session.add(digest)
                 session.commit()
                 logger.info(
                     "Published and sent digest id=%d: sent=%d, failed=%d, skipped=%d",

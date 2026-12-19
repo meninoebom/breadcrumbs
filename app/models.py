@@ -328,6 +328,7 @@ class Subscriber(SQLModel, table=True):
     email: str = Field(max_length=320, description="Subscriber email address")
     confirmation_token: str = Field(max_length=128, index=True)
     unsubscribe_token: str = Field(max_length=128, index=True)
+    confirmation_sent_at: Optional[datetime] = Field(default=None)
     confirmed_at: Optional[datetime] = Field(default=None)
     unsubscribed_at: Optional[datetime] = Field(default=None)
     created_at: datetime = Field(

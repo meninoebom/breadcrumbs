@@ -1,61 +1,68 @@
-import { useState } from "react"
-import { subscribe } from "@/lib/api"
+import { useRef } from "react"
+import { useMutation } from "@tanstack/react-query"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { ApiError, subscribe } from "@/lib/api"
 
 export function SubscribeWidget() {
-  const [status, setStatus] = useState<"idle" | "loading" | "done" | "error">("idle")
-  const [errorMsg, setErrorMsg] = useState("")
+  const statusRef = useRef<HTMLParagraphElement>(null)
+  const { mutate, data, error, isPending } = useMutation({
+    mutationFn: subscribe,
+    onSuccess: () => statusRef.current?.focus(),
+  })
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    const email = new FormData(e.currentTarget).get("email") as string
-    if (!email?.trim()) return
-
-    setStatus("loading")
-    setErrorMsg("")
-    try {
-      await subscribe(email.trim())
-      setStatus("done")
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Something went wrong")
-      setStatus("error")
-    }
-  }
-
-  if (status === "done") {
-    return (
-      <div className="rounded-lg border bg-muted/30 px-6 py-5 text-center">
-        <p className="text-sm text-foreground">Check your inbox.</p>
-      </div>
-    )
+    mutate(String(new FormData(e.currentTarget).get("email")).trim())
   }
 
   return (
-    <div className="rounded-lg border bg-muted/30 px-6 py-5 space-y-3">
-      <p className="text-sm text-muted-foreground italic">
-        Get a short weekly summary of what's been posted here.
-      </p>
-      <form onSubmit={handleSubmit} className="flex gap-2">
-        <input
-          name="email"
-          type="email"
-          required
-          placeholder="your@email.com"
-          className="flex-1 h-9 rounded-md border bg-background px-3 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-        />
-        <button
-          type="submit"
-          disabled={status === "loading"}
-          className="h-9 px-4 rounded-md bg-foreground text-background text-sm font-medium hover:bg-foreground/90 disabled:opacity-50"
-        >
-          {status === "loading" ? "..." : "Follow"}
-        </button>
-      </form>
-      {status === "error" && (
-        <p className="text-xs text-destructive">{errorMsg}</p>
+    <section aria-labelledby="subscribe-heading" className="space-y-4 border-t pt-7">
+      <h2
+        id="subscribe-heading"
+        className="font-reading text-xl font-semibold leading-snug"
+      >
+        Get a short weekly summary of what&apos;s been posted here.
+      </h2>
+      {!data && (
+        <form onSubmit={handleSubmit} className="flex max-w-md gap-2">
+          <Input
+            name="email"
+            type="email"
+            aria-label="Email address"
+            aria-describedby="subscribe-status"
+            autoComplete="email"
+            required
+            placeholder="you@example.com"
+            className="h-11.5 flex-1"
+          />
+          <Button type="submit" disabled={isPending} className="h-11.5 px-5">
+            {isPending ? "Sending…" : "Follow"}
+          </Button>
+        </form>
       )}
-      <p className="text-xs text-muted-foreground">
-        No tracking. Unsubscribe anytime.
+      <p
+        id="subscribe-status"
+        ref={statusRef}
+        tabIndex={-1}
+        role="status"
+        className={
+          error
+            ? "text-sm text-destructive"
+            : "text-sm text-muted-foreground outline-none"
+        }
+      >
+        {error
+          ? messageFor(error)
+          : (data?.message ?? "Plus one each month. No tracking. Unsubscribe anytime.")}
       </p>
-    </div>
+    </section>
   )
+}
+
+function messageFor(error: Error): string {
+  const status = error instanceof ApiError ? error.status : undefined
+  if (status === 422) return "That email address doesn't look right."
+  if (status === 429) return "Too many signups today. Please try again tomorrow."
+  return "That didn't go through. Please try again."
 }

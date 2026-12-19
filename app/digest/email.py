@@ -54,6 +54,7 @@ def send_digest_email(
     digest_title: str,
     digest_html: str,
     digest_id: int,
+    idempotency_key: str | None = None,
 ) -> None:
     """Send a published digest to a confirmed subscriber."""
     _ensure_api_key()
@@ -63,20 +64,20 @@ def send_digest_email(
     resend.Emails.send({
         "from": "crumb.blog <notes@crumb.blog>",
         "to": [email],
-        "subject": f"Weekly summary: {digest_title}",
+        "subject": f"crumb.blog summary: {digest_title}",
         "html": f"""\
 <div style="font-family: Georgia, serif; max-width: 600px; margin: 0 auto; padding: 40px 20px;">
-  <p style="font-size: 16px; line-height: 1.6; color: #1a1a1a;">
+  <div style="font-size: 16px; line-height: 1.6; color: #1a1a1a;">
     {digest_html}
-  </p>
+  </div>
   <p style="margin: 24px 0;">
     <a href="{base}" style="font-size: 14px; color: #1a1a1a; text-decoration: underline;">
       See the full feed →
     </a>
   </p>
   <p style="font-size: 12px; color: #999;">
-    You subscribed to weekly summaries from crumb.blog.<br />
+    You subscribed to summaries from crumb.blog.<br />
     <a href="{unsub_url}" style="color: #999;">Unsubscribe</a>
   </p>
 </div>""",
-    })
+    }, {"idempotency_key": idempotency_key} if idempotency_key else None)

@@ -4,6 +4,7 @@ import { X } from "lucide-react"
 import { FeedItems } from "@/components/feed-items"
 import { ReaderLayout } from "@/components/reader-layout"
 import { StreamSkeleton } from "@/components/stream-skeleton"
+import { SubscribeWidget } from "@/components/subscribe-widget"
 import { CollapsedMonthCard } from "@/components/collapsed-month-card"
 import { EmptyResults } from "@/components/empty-results"
 import { LoadError } from "@/components/load-error"
@@ -149,6 +150,8 @@ function ReaderStream() {
             })}
           </div>
         )}
+
+        {themes && !isFiltered && <SubscribeWidget />}
       </div>
     </ReaderLayout>
   )

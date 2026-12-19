@@ -34,6 +34,7 @@ def markdown_to_html(md: str) -> str:
     stop=stop_after_attempt(3),
     wait=wait_exponential(min=1, max=10),
     before_sleep=before_sleep_log(logger, logging.WARNING),
+    reraise=True,
 )
 def _send_one(
     email: str,
@@ -41,15 +42,18 @@ def _send_one(
     digest_title: str,
     digest_html: str,
     digest_id: int,
+    idempotency_key: str,
 ) -> None:
-    send_digest_email(email, unsubscribe_token, digest_title, digest_html, digest_id)
+    send_digest_email(
+        email, unsubscribe_token, digest_title, digest_html, digest_id, idempotency_key
+    )
 
 
 def send_digest_to_subscribers(session: Session, digest: Digest) -> dict:
     """Send a digest to all confirmed, non-unsubscribed subscribers.
 
-    Creates DigestSend records to track delivery. Skips subscribers
-    who already have a send record (idempotent).
+    Commits a DigestSend record after each email, so a run that is interrupted
+    or partly fails can be repeated without emailing anyone twice.
 
     Returns a summary dict with sent/failed/skipped counts.
     """
@@ -66,23 +70,16 @@ def send_digest_to_subscribers(session: Session, digest: Digest) -> dict:
     skipped = 0
 
     for sub in subscribers:
-        # Check for existing send record (idempotent)
-        existing = session.exec(
+        send_record = session.exec(
             select(DigestSend)
             .where(DigestSend.digest_id == digest.id)
             .where(DigestSend.subscriber_id == sub.id)
         ).first()
-        if existing:
+        if send_record and send_record.status == SendStatus.sent:
             skipped += 1
             continue
 
-        send_record = DigestSend(
-            digest_id=digest.id,
-            subscriber_id=sub.id,
-            status=SendStatus.pending,
-        )
-        session.add(send_record)
-        session.flush()
+        send_record = send_record or DigestSend(digest_id=digest.id, subscriber_id=sub.id)
 
         try:
             _send_one(
@@ -91,6 +88,7 @@ def send_digest_to_subscribers(session: Session, digest: Digest) -> dict:
                 digest_title=digest.title,
                 digest_html=digest_html,
                 digest_id=digest.id,
+                idempotency_key=f"digest-{digest.id}-{sub.id}",
             )
             send_record.status = SendStatus.sent
             send_record.sent_at = datetime.now(timezone.utc)
@@ -101,19 +99,18 @@ def send_digest_to_subscribers(session: Session, digest: Digest) -> dict:
             failed += 1
 
         session.add(send_record)
-        session.flush()
+        session.commit()
 
-    # Only mark as sent if at least one email was delivered.
-    # If all failed, leave as published so admin can retry.
-    if sent > 0:
+    # A failure leaves the digest unsent so the writer can send it again.
+    if failed == 0 and sent + skipped > 0:
         digest.status = DigestStatus.sent
         digest.sent_at = datetime.now(timezone.utc)
         session.add(digest)
         session.flush()
     elif failed > 0:
         logger.error(
-            "Digest %d: all %d sends failed, leaving as published for retry",
-            digest.id, failed,
+            "Digest %d: %d of %d sends failed, not marking it sent",
+            digest.id, failed, len(subscribers),
         )
 
     return {"sent": sent, "failed": failed, "skipped": skipped}
