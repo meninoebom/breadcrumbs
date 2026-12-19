@@ -8,7 +8,7 @@ import { CollapsedMonthCard } from "@/components/collapsed-month-card"
 import { EmptyResults } from "@/components/empty-results"
 import { LoadError } from "@/components/load-error"
 import { fetchDigests, fetchMonths, fetchThemes } from "@/lib/api"
-import { buildFeed } from "@/lib/feed"
+import { buildFeed, collapsedMonthOf } from "@/lib/feed"
 import type { MonthSummary, StreamSearch } from "@/lib/types"
 
 const EXPANDED_WINDOW_DAYS = 31
@@ -88,7 +88,7 @@ function ReaderStream() {
   const collapsedMonthKeys = new Set(
     (months ?? []).map((m) => monthKey(m)),
   )
-  const feed = buildFeed(themes ?? [], digests ?? [], collapsedMonthKeys)
+  const feed = themes ? buildFeed(themes, digests ?? [], collapsedMonthKeys) : []
 
   const toggleMonth = (key: string) => {
     const next = new Set(openKeys)
@@ -139,7 +139,9 @@ function ReaderStream() {
                 <CollapsedMonthCard
                   key={key}
                   month={m}
-                  digests={digests ?? []}
+                  digests={(digests ?? []).filter(
+                    (d) => collapsedMonthOf(d, collapsedMonthKeys) === key,
+                  )}
                   isOpen={openKeys.has(key)}
                   onToggle={() => toggleMonth(key)}
                 />

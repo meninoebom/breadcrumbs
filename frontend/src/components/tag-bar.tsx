@@ -287,6 +287,7 @@ function HorizontalTagBar({
             <Link
               to="/"
               search={(prev: StreamSearch) => ({ q: prev.q })}
+              activeOptions={{ exact: true }}
               className={STRIP_LINK}
             >
               All themes
@@ -408,6 +409,7 @@ function VerticalTagList({
         <Link
           to="/"
           search={(prev: StreamSearch) => ({ q: prev.q })}
+          activeOptions={{ exact: true }}
           className="mb-1 block rounded-sm px-2 py-1 text-muted-foreground no-underline hover:text-foreground"
         >
           All themes

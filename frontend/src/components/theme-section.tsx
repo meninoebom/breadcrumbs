@@ -23,6 +23,8 @@ const PERMALINK_SIZE: Record<OpeningLength, string> = {
   extended: "text-xl md:text-3xl",
 }
 
+const INLINE_ELEMENTS = ["a", "br", "code", "del", "em", "img", "strong"]
+
 interface ThemeSectionProps {
   theme: ThemePublic
   variant?: "feed" | "permalink"
@@ -57,7 +59,7 @@ export function ThemeSection({ theme, variant = "feed" }: ThemeSectionProps) {
           <Link
             to="/themes/$themeId"
             params={{ themeId: String(theme.id) }}
-            state={{ fromFeed: true }}
+            state={{ feedDepth: 1 }}
             title="Open this theme on its own page"
             className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground hover:decoration-current md:min-h-0"
           >
@@ -66,17 +68,23 @@ export function ThemeSection({ theme, variant = "feed" }: ThemeSectionProps) {
         ) : (
           <p className="pb-2 text-sm text-muted-foreground md:pb-0">{date}</p>
         )}
-        <Heading
-          className={cn(
-            sizes[openingLength(opening)],
-            "font-reading font-semibold leading-[1.2] tracking-[-0.012em] text-pretty wrap-break-word",
-            "[&_a]:underline [&_a]:underline-offset-4 [&_a]:decoration-1 [&_strong]:font-extrabold",
-          )}
-        >
-          <Markdown disallowedElements={["p"]} unwrapDisallowed>
-            {opening}
-          </Markdown>
-        </Heading>
+        {opening ? (
+          <Heading
+            className={cn(
+              sizes[openingLength(opening)],
+              "font-reading font-semibold leading-[1.2] tracking-[-0.012em] text-pretty wrap-break-word",
+              "[&_a]:underline [&_a]:underline-offset-4 [&_a]:decoration-1 [&_strong]:font-extrabold",
+            )}
+          >
+            <Markdown allowedElements={INLINE_ELEMENTS} unwrapDisallowed>
+              {opening}
+            </Markdown>
+          </Heading>
+        ) : (
+          <Heading className="sr-only">
+            Theme from {formatDateHeading(theme.created_at)}
+          </Heading>
+        )}
       </div>
 
       {theme.image_url && (

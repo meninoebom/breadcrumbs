@@ -38,11 +38,7 @@ export function CollapsedMonthCard({ month, digests, isOpen, onToggle }: Props) 
     enabled: isOpen,
   })
 
-  const weeklyDigests = digests.filter(
-    (d) => d.digest_type === "weekly" && d.period_start.startsWith(param),
-  )
-
-  const entries = themes ? buildFeed(themes, weeklyDigests) : []
+  const entries = themes ? buildFeed(themes, digests) : []
   const themeWord = month.theme_count === 1 ? "theme" : "themes"
 
   return (

@@ -217,7 +217,7 @@ If yes, update this CLAUDE.md with the pattern or gotcha — don't wait to be as
 - **Phone authoring (MCP connector):** an MCP server at `/mcp` exposes focused authoring tools (create/edit themes and breadcrumbs, find, publish/unpublish, suggest tags) to the Claude app as a custom connector, so content can be authored from a phone. Single token gate (`MCP_CONNECTOR_TOKEN`); deploys dark until the token is set. See `docs/mcp-authoring.md`.
 - **AI tag suggestions:** After theme creation, `POST /api/themes/{id}/suggest-tags` returns 3–5 Claude Haiku-generated tags; suggestions appear beside the tag input in the writer, and clicking one adds it
 - **AI summaries stay labelled and come second:** every digest renders through `AiSummary`, headed "Summary written by AI", after the themes it covers and never above them
-- **Openings:** a theme's first paragraph is its heading, sized by length in `lib/opening.ts`; later paragraphs read at body size
+- **Openings:** a theme's first paragraph is its heading, sized by length in `lib/opening.ts`; later paragraphs, and themes that start with a list, quote, image or code, read at body size
 - **Theme permalinks:** Standalone `/themes/$themeId` pages for sharing individual themes, opened from the date in the feed, ending with links to the newer and older published themes
 - **Image uploads:** Upload images/GIFs to Cloudflare R2 via `POST /api/uploads`, insert markdown image syntax into breadcrumbs
 - **AI theme cover images:** Claude (Haiku 4.5) translates theme text into a concrete scene, Flux Schnell renders 4 candidates, writer picks one. Generated at Flux's `21:9` (really 1536x640, so 12:5) and displayed at `aspect-[12/5]` everywhere; change both together or images get cropped. Requires `ANTHROPIC_API_KEY` and `REPLICATE_API_TOKEN`.
@@ -259,7 +259,7 @@ If yes, update this CLAUDE.md with the pattern or gotcha — don't wait to be as
 **Keeping the reader's place in the feed:**
 - The router restores scroll as soon as the route renders, so Back works only because the feed renders at full height from the query cache. Anything that delays feed content on a cached visit (a spinner, a new uncached query, a short `gcTime`) sends the reader to the top.
 - A `navigate` that changes search params but keeps the reader on the feed needs `resetScroll: false`, or it jumps to the top.
-- Links from the feed to a theme pass `state={{ fromFeed: true }}`; "Back to feed" uses it to go back in history instead of loading a fresh feed.
+- Links from the feed to a theme pass `state={{ feedDepth: 1 }}`, and theme-to-theme links add 1. "Back to feed" goes back that many steps in history instead of loading a fresh feed.
 
 **TanStack Router route tree must be committed:**
 - `frontend/src/routeTree.gen.ts` is auto-generated during `vite dev` when route files change

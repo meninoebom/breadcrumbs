@@ -3,9 +3,23 @@ export interface Opening {
   rest: string
 }
 
-/** The first paragraph is the thought itself; anything after it is read at body size. */
+const STARTS_WITH_BLOCK = /^(?:[-*+]\s|\d+[.)]\s|>|```|~~~|!\[|\||<|[-*_]{3})/
+const LINK_DEFINITION = /^\[[^\]]+\]:\s/m
+
+/**
+ * The first paragraph or heading is the thought itself; anything after it is
+ * read at body size. A theme that can't be cut there safely has no opening.
+ */
 export function splitOpening(bodyMd: string): Opening {
-  const [opening, ...rest] = bodyMd.trim().split(/\n\s*\n/)
+  const body = bodyMd.trim()
+  if (STARTS_WITH_BLOCK.test(body) || LINK_DEFINITION.test(body)) {
+    return { opening: "", rest: body }
+  }
+  const heading = body.match(/^#{1,6}\s+(.+)\n?/)
+  if (heading) {
+    return { opening: heading[1], rest: body.slice(heading[0].length).trim() }
+  }
+  const [opening, ...rest] = body.split(/\n\s*\n/)
   return { opening, rest: rest.join("\n\n") }
 }
 

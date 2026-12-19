@@ -1,9 +1,18 @@
 import type { DigestPublic, ThemePublic } from "@/lib/types"
-import { dateKey } from "@/lib/utils"
 
 export type FeedItem =
   | { kind: "theme"; key: string; date: string; theme: ThemePublic }
   | { kind: "weekly-summary"; key: string; date: string; digest: DigestPublic }
+
+/** A week whose first month has no card belongs to the month it ends in. */
+export function collapsedMonthOf(
+  { period_start, period_end }: DigestPublic,
+  collapsedMonths: Set<string>,
+): string | undefined {
+  return [period_start, period_end]
+    .map((day) => day.slice(0, 7))
+    .find((month) => collapsedMonths.has(month))
+}
 
 /**
  * Merge themes and weekly digests into a single feed, newest first.
@@ -11,20 +20,19 @@ export type FeedItem =
  * A digest is placed by the day its week starts, so it always follows the
  * themes it summarizes. Themes must arrive newest first, as the API sends them.
  *
- * `excludeWeeklyInMonths` suppresses weekly digests that start in a listed
- * YYYY-MM: the home feed uses it for collapsed months, which show their own
- * weekly digests when opened.
+ * Weekly digests that belong to one of `collapsedMonths` (YYYY-MM) are left
+ * out, because that month shows them when it is opened.
  */
 export function buildFeed(
   themes: ThemePublic[],
   digests: DigestPublic[],
-  excludeWeeklyInMonths?: Set<string>,
+  collapsedMonths: Set<string> = new Set(),
 ): FeedItem[] {
   const themeItems = themes.map(
     (theme): FeedItem => ({
       kind: "theme",
       key: `theme-${theme.id}`,
-      date: dateKey(theme.created_at),
+      date: theme.created_at.slice(0, 10),
       theme,
     }),
   )
@@ -32,7 +40,7 @@ export function buildFeed(
     .filter(
       (d) =>
         d.digest_type === "weekly" &&
-        !excludeWeeklyInMonths?.has(d.period_start.slice(0, 7)),
+        !collapsedMonthOf(d, collapsedMonths),
     )
     .map(
       (digest): FeedItem => ({

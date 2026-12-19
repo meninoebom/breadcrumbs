@@ -15,6 +15,26 @@ describe("splitOpening", () => {
       rest: "Two.\n\nThree.",
     })
   })
+
+  it("uses a leading heading without its marker", () => {
+    expect(splitOpening("## Title\nText.")).toEqual({ opening: "Title", rest: "Text." })
+  })
+
+  it.each([
+    ["a list", "- a\n- b\n\nText."],
+    ["a numbered list", "1. a\n2. b"],
+    ["a quote", "> Said.\n\nText."],
+    ["a code block", "```\na\n\nb\n```"],
+    ["an image", "![](x.png)\n\nText."],
+    ["link definitions", "See [it][p].\n\n[p]: https://example.com"],
+  ])("does not cut a theme with %s", (_, body) => {
+    expect(splitOpening(body)).toEqual({ opening: "", rest: body })
+  })
+
+  it("treats emphasis at the start as an ordinary paragraph", () => {
+    expect(splitOpening("**Bold** start.").opening).toBe("**Bold** start.")
+    expect(splitOpening("*Title* is good.").opening).toBe("*Title* is good.")
+  })
 })
 
 describe("openingLength", () => {

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
+import { Link, useRouterState } from "@tanstack/react-router"
 import Markdown from "react-markdown"
 import { fetchThemeNeighbors } from "@/lib/api"
 import { splitOpening } from "@/lib/opening"
@@ -26,10 +26,14 @@ export function NearbyThemes({ themeId }: { themeId: number }) {
 }
 
 function NearbyTheme({ label, theme }: { label: string; theme: ThemePublic }) {
+  const feedDepth = useRouterState({ select: (s) => s.location.state.feedDepth })
+  const { opening, rest } = splitOpening(theme.body_md)
+
   return (
     <Link
       to="/themes/$themeId"
       params={{ themeId: String(theme.id) }}
+      state={{ feedDepth: feedDepth && feedDepth + 1 }}
       className="group block space-y-2 no-underline"
     >
       <span className="block text-sm text-muted-foreground">
@@ -37,7 +41,7 @@ function NearbyTheme({ label, theme }: { label: string; theme: ThemePublic }) {
       </span>
       <span className="line-clamp-4 font-reading text-xl font-semibold leading-snug underline-offset-4 group-hover:underline">
         <Markdown allowedElements={["em", "strong"]} unwrapDisallowed>
-          {splitOpening(theme.body_md).opening}
+          {opening || rest}
         </Markdown>
       </span>
     </Link>
