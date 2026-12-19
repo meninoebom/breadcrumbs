@@ -16,7 +16,6 @@ from sqlalchemy.exc import DataError, IntegrityError, OperationalError
 from starlette.requests import Request
 from sqlmodel import Session, SQLModel, col, func, or_, select
 
-
 from app.auth import create_access_token, is_admin, require_admin, verify_admin_password
 from app.db import get_session
 from app.feed import months_to_collapse
